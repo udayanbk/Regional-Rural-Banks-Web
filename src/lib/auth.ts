@@ -1,0 +1,38 @@
+import "server-only";
+
+import { redirect } from "next/navigation";
+
+import { apiFetch } from "@/lib/api";
+import type { AuthSession, PortalType } from "@/types/auth";
+
+export async function getSession(): Promise<AuthSession | null> {
+  try {
+    const session = await apiFetch<AuthSession>("/auth/session");
+
+    if (!session.authenticated) return null;
+
+    return session;
+  } catch {
+    return null;
+  }
+}
+
+export async function requireAuth(
+  portal: PortalType,
+): Promise<AuthSession> {
+  const session = await getSession();
+
+  if (!session) {
+    redirect(portal === "SP" ? "/sp" : "/sso");
+  }
+
+  if (session.user.portal !== portal) {
+    redirect(
+      session.user.portal === "SP"
+        ? "/sp/dashboard"
+        : "/sso/dashboard",
+    );
+  }
+
+  return session;
+}
