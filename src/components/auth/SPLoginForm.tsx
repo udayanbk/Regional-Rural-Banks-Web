@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, LockKeyhole, Mail } from "lucide-react";
+import Link from "next/link";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -99,9 +100,7 @@ export default function SPLoginForm() {
           )}
         </div> */}
 
-        <h1 className="text-2xl font-semibold text-primary">
-          Employee Login
-        </h1>
+        <h1 className="text-2xl font-semibold text-primary">SP User Login</h1>
 
         <p className="mt-2 text-sm text-muted">
           {step === "email"
@@ -119,13 +118,6 @@ export default function SPLoginForm() {
           className="space-y-5"
         >
           <div>
-            <label
-              htmlFor="email"
-              className="mb-2 block text-sm font-medium"
-            >
-              Official Email Address
-            </label>
-
             <input
               id="email"
               type="email"
@@ -161,10 +153,7 @@ export default function SPLoginForm() {
           className="space-y-5"
         >
           <div>
-            <label
-              htmlFor="otp"
-              className="mb-2 block text-sm font-medium"
-            >
+            <label htmlFor="otp" className="mb-2 block text-sm font-medium">
               Enter OTP
             </label>
 

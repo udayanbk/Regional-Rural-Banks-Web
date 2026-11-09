@@ -17,10 +17,25 @@ export async function getSession(): Promise<AuthSession | null> {
   }
 }
 
+export async function getSsoSession(): Promise<AuthSession | null> {
+  try {
+    const session = await apiFetch<AuthSession>("/auth/sso/session");
+
+    if (!session.authenticated) return null;
+
+    return session;
+  } catch {
+    return null;
+  }
+}
+
 export async function requireAuth(
   portal: PortalType,
 ): Promise<AuthSession> {
-  const session = await getSession();
+  const session =
+    portal === "SP"
+      ? await getSession()
+      : await getSsoSession();
 
   if (!session) {
     redirect(portal === "SP" ? "/sp" : "/sso");

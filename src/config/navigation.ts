@@ -60,16 +60,14 @@ export const ssoNavigation: NavigationItem[] = [
     icon: LayoutDashboard,
   },
   {
-    label: "Registration Approvals",
-    href: "/sso/registrations",
+    label: "RRB Employees",
+    href: "/sso/rrb_employee",
     icon: ClipboardCheck,
-    permission: "registration.view",
   },
   {
-    label: "Discrepancies",
-    href: "/sso/discrepancies",
+    label: "Branch Master",
+    href: "/sso/branch-master",
     icon: AlertCircle,
-    permission: "discrepancy.view",
   },
   {
     label: "Examinations",

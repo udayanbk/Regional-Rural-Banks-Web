@@ -14,6 +14,7 @@ export default async function SSOLayout({
 //   await connection();
 
   const session = await requireAuth("SSO");
+  console.log("session", session)
 
   return (
     <div className="min-h-screen bg-background">

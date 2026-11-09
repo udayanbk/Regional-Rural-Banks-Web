@@ -1,6 +1,8 @@
 import Image from "next/image";
 import SPLoginForm from "@/components/auth/SPLoginForm";
 import LoginShowcase from "@/components/auth/LoginShowcase";
+import Link from "next/link";
+import { ExternalLink, UserRound } from "lucide-react";
 
 export default function SPLoginPage() {
   return (
@@ -20,6 +22,21 @@ export default function SPLoginPage() {
         <div className="w-full max-w-sm">
           <SPLoginForm />
         </div>
+        <div className="mt-8">
+        <Link
+          href="/sp/register"
+          className="flex w-full justify-center rounded-lg bg-gray-600 px-4 py-3 font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Register on this Portal
+        </Link>
+      </div>
+        <Link
+          href="/sso"
+          className="mt-8 inline-flex items-center gap-2 text-2xl text-muted transition hover:text-primary"
+        >
+          <ExternalLink size={24} />
+          Customer Care Portal
+        </Link>
       </section>
 
       {/* Right: Promotional carousel */}
