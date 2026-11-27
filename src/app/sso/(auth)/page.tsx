@@ -13,9 +13,11 @@ export default function SSOLoginPage() {
           <Image
             src="/images/rrb_bank.jpg"
             alt="Regional Rural Banks Logo"
-            fill
+            // fill
             priority
-            sizes="84px"
+            // sizes="84px"
+            width={84}
+            height={84}
             className="object-contain"
           />
         </div>

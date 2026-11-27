@@ -10,9 +10,11 @@ export default function SPRegisterPage() {
             <Image
               src="/images/rrb_bank.jpg"
               alt="Regional Rural Banks Logo"
-              fill
+              // fill
               priority
-              sizes="112px"
+              // sizes="112px"
+              width={112}
+              height={112}
               className="object-contain"
             />
           </div>
