@@ -169,100 +169,101 @@ export default function PrimaryInformationPage() {
     };
   }, [branchSearch, selectedBranchId]);
 
+  useEffect(() => {
+    const controller = new AbortController();
 
-useEffect(() => {
-  const controller = new AbortController();
+    const loadApplication = async () => {
+      try {
+        setIsLoadingApplication(true);
+        setApiError("");
 
-  const loadApplication = async () => {
-    try {
-      setIsLoadingApplication(true);
-      setApiError("");
+        const response = await fetch(`${API_BASE_URL}/sp-applications/me`, {
+          method: "GET",
+          credentials: "include",
+          signal: controller.signal,
+        });
 
-      const response = await fetch(`${API_BASE_URL}/sp-applications/me`, {
-        method: "GET",
-        credentials: "include",
-        signal: controller.signal,
-      });
+        if (!response.ok) {
+          if (response.status === 401) {
+            throw new Error("Your session has expired. Please login again.");
+          }
 
-      if (!response.ok) {
-        if (response.status === 401) {
-          throw new Error("Your session has expired. Please login again.");
+          throw new Error("Unable to load your application.");
         }
 
-        throw new Error("Unable to load your application.");
+        const result: MyApplicationApiResponse = await response.json();
+
+        // 1. Populate employee profile defaults first.
+        if (result.employee) {
+          setValue("candidate_name", result.employee.employeeName ?? "");
+          setValue("rrbSpNumber", result.employee.employeeId ?? "");
+          setValue("mobile_no", result.employee.mobileNo ?? "");
+          setValue("cust_email", result.employee.email ?? "");
+        }
+
+        // 2. No existing application: keep employee defaults.
+        if (!result.data) {
+          return;
+        }
+
+        // 3. Existing application: saved values take precedence.
+        const application = result.data;
+
+        setApplication({
+          id: application.id,
+          applicationNumber: application.applicationNumber,
+          applicationStatus: application.applicationStatus,
+        });
+
+        const primaryData: PrimaryFormData = {
+          candidate_name:
+            application.candidateName ?? result.employee?.employeeName ?? "",
+          rrbSpNumber:
+            application.rrbSpNumber ?? result.employee?.employeeId ?? "",
+          cust_email: application.custEmail ?? result.employee?.email ?? "",
+          second_email: application.secondEmail ?? "",
+          branch_id: application.branchId ?? 0,
+          branch_code: application.branch?.branchCode ?? "",
+          branch_address: application.branch?.branchName ?? "",
+          cif_no: application.cifNo ?? "",
+          mobile_no: application.mobileNo ?? result.employee?.mobileNo ?? "",
+          place: application.place ?? "",
+          step_1_date: application.step1Date
+            ? application.step1Date.slice(0, 10)
+            : "",
+          corp_agent_name: application.corpAgentName ?? "",
+          contact_person_emailid: application.contactPersonEmail ?? "",
+        };
+
+        reset(primaryData);
+        updateStep("primary", primaryData);
+
+        if (application.applicationStatus === "DRAFT") {
+          completeStep(1);
+        }
+
+        setBranchSearch(primaryData.branch_code);
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") {
+          return;
+        }
+
+        setApiError(
+          error instanceof Error
+            ? error.message
+            : "Unable to load application.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingApplication(false);
+        }
       }
+    };
 
-      const result: MyApplicationApiResponse = await response.json();
+    void loadApplication();
 
-      // 1. Populate employee profile defaults first.
-      if (result.employee) {
-        setValue("candidate_name", result.employee.employeeName ?? "");
-        setValue("rrbSpNumber", result.employee.employeeId ?? "");
-        setValue("mobile_no", result.employee.mobileNo ?? "");
-        setValue("cust_email", result.employee.email ?? "");
-      }
-
-      // 2. No existing application: keep employee defaults.
-      if (!result.data) {
-        return;
-      }
-
-      // 3. Existing application: saved values take precedence.
-      const application = result.data;
-
-      setApplication({
-        id: application.id,
-        applicationNumber: application.applicationNumber,
-        applicationStatus: application.applicationStatus,
-      });
-
-      const primaryData: PrimaryFormData = {
-        candidate_name: application.candidateName ?? result.employee?.employeeName ?? "",
-        rrbSpNumber: application.rrbSpNumber ?? result.employee?.employeeId ?? "",
-        cust_email: application.custEmail ?? result.employee?.email ?? "",
-        second_email: application.secondEmail ?? "",
-        branch_id: application.branchId ?? 0,
-        branch_code: application.branch?.branchCode ?? "",
-        branch_address: application.branch?.branchName ?? "",
-        cif_no: application.cifNo ?? "",
-        mobile_no: application.mobileNo ?? result.employee?.mobileNo ?? "",
-        place: application.place ?? "",
-        step_1_date: application.step1Date
-          ? application.step1Date.slice(0, 10)
-          : "",
-        corp_agent_name: application.corpAgentName ?? "",
-        contact_person_emailid: application.contactPersonEmail ?? "",
-      };
-
-      reset(primaryData);
-      updateStep("primary", primaryData);
-
-      if (application.applicationStatus === "DRAFT") {
-        completeStep(1);
-      }
-
-      setBranchSearch(primaryData.branch_code);
-    } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") {
-        return;
-      }
-
-      setApiError(
-        error instanceof Error
-          ? error.message
-          : "Unable to load application.",
-      );
-    } finally {
-      if (!controller.signal.aborted) {
-        setIsLoadingApplication(false);
-      }
-    }
-  };
-
-  void loadApplication();
-
-  return () => controller.abort();
-}, []);
+    return () => controller.abort();
+  }, []);
 
   const handleBranchSearch = (value: string) => {
     setBranchSearch(value);
@@ -301,8 +302,7 @@ useEffect(() => {
   const onSubmit = async (data: PrimaryFormData) => {
     try {
       setApiError("");
-      console.log("-----------------1-----------")
-      if (applicationStatus && applicationStatus !== "DRAFT") {
+      if (applicationStatus && !["DRAFT", "DISCREPANCY"].includes(applicationStatus)) {
         throw new Error("This application can no longer be edited.");
       }
 
@@ -620,7 +620,8 @@ useEffect(() => {
               disabled={
                 isSubmitting ||
                 isLoadingApplication ||
-                (applicationStatus !== null && applicationStatus !== "DRAFT")
+                (applicationStatus !== null &&
+                  !["DRAFT", "DISCREPANCY"].includes(applicationStatus))
               }
               className="rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
             >

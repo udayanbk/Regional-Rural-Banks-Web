@@ -2,7 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, FileText, Image as ImageIcon } from "lucide-react";
+// import { ArrowLeft, FileText, Image as ImageIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  FileText,
+  Image as ImageIcon,
+  CheckCircle2,
+  AlertCircle,
+  X,
+  ShieldCheck,
+} from "lucide-react";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4444/api/v1";
@@ -36,6 +45,11 @@ type DocumentItem = {
   previewError?: string;
 };
 
+type DiscrepancyReason = {
+  id: number;
+  discrepancy: string | null;
+};
+
 const documentLabels: Record<DocumentKey, string> = {
   candidate_photo: "Candidate Photo",
   candidate_signature: "Candidate Signature",
@@ -57,20 +71,51 @@ const documentOrder: DocumentKey[] = [
 ];
 
 export default function SPApplicationDetailsPage() {
+  const [toast, setToast] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const applicationId = params.id;
   const [pdfLoading, setPdfLoading] = useState(false);
   const [zipLoading, setZipLoading] = useState(false);
   const [documentsPdfLoading, setDocumentsPdfLoading] = useState(false);
   const [spKycLoading, setSpKycLoading] = useState(false);
-  const applicationId = params.id;
-
+  const [otherRemarks, setOtherRemarks] = useState("");
+  const [discrepancySubmitting, setDiscrepancySubmitting] = useState(false);
+  const [isApproving, setIsApproving] = useState(false);
+  const [showApproveModal, setShowApproveModal] = useState(false);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState("");
 
+  const [showDiscrepancyModal, setShowDiscrepancyModal] = useState(false);
+  const [discrepancyReasons, setDiscrepancyReasons] = useState<
+    DiscrepancyReason[]
+  >([]);
+  const [selectedDiscrepancyIds, setSelectedDiscrepancyIds] = useState<
+    number[]
+  >([]);
+  const [discrepancyLoading, setDiscrepancyLoading] = useState(false);
+  const [discrepancyError, setDiscrepancyError] = useState("");
+
+  const showToast = (type: "success" | "error", message: string) => {
+    setToast({ type, message });
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+
+    const timer = window.setTimeout(() => {
+      setToast(null);
+    }, 4000);
+
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
   const getDocumentUrl = (documentId: number) =>
-    `${API_BASE_URL}/sp-applications/${applicationId}/documents/${documentId}/file`;
+    `${API_BASE_URL}/sp-applications/${applicationId}/documents/sso/${documentId}/file`;
 
   const loadDocuments = useCallback(async () => {
     const previewUrls: string[] = [];
@@ -80,7 +125,7 @@ export default function SPApplicationDetailsPage() {
       setApiError("");
 
       const response = await fetch(
-        `${API_BASE_URL}/sp-applications/${applicationId}/documents`,
+        `${API_BASE_URL}/sp-applications/${applicationId}/documents/sso`,
         {
           method: "GET",
           credentials: "include",
@@ -121,7 +166,7 @@ export default function SPApplicationDetailsPage() {
 
           try {
             const fileResponse = await fetch(
-              `${API_BASE_URL}/sp-applications/${applicationId}/documents/${item.documentId}/file`,
+              `${API_BASE_URL}/sp-applications/${applicationId}/documents/sso/${item.documentId}/file`,
               {
                 method: "GET",
                 credentials: "include",
@@ -192,6 +237,97 @@ export default function SPApplicationDetailsPage() {
       previewUrls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [loadDocuments]);
+
+  const handleRaiseDiscrepancy = async () => {
+    try {
+      setDiscrepancyLoading(true);
+      setDiscrepancyError("");
+
+      const response = await fetch(
+        `${API_BASE_URL}/sp-applications/discrepancies`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Unable to load discrepancy reasons.",
+        );
+      }
+
+      setDiscrepancyReasons(result.data || []);
+      setSelectedDiscrepancyIds([]);
+      setShowDiscrepancyModal(true);
+    } catch (error) {
+      setDiscrepancyError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load discrepancy reasons.",
+      );
+    } finally {
+      setDiscrepancyLoading(false);
+    }
+  };
+
+  const handleApprove = () => {
+    setShowApproveModal(true);
+  };
+
+  const confirmApprove = async () => {
+    try {
+      setIsApproving(true);
+
+      const response = await fetch(
+        `${API_BASE_URL}/sp-applications/${applicationId}/approve`,
+        {
+          method: "PATCH",
+          credentials: "include",
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to approve application.");
+      }
+
+      setShowApproveModal(false);
+
+      showToast("success", "SP application has been approved successfully.");
+
+      router.refresh();
+    } catch (error) {
+      setShowApproveModal(false);
+
+      showToast(
+        "error",
+        error instanceof Error
+          ? error.message
+          : "Unable to approve application.",
+      );
+    } finally {
+      setIsApproving(false);
+    }
+  };
+
+  const handleDiscrepancySelection = (id: number) => {
+    setSelectedDiscrepancyIds((previous) => {
+      const isSelected = previous.includes(id);
+
+      if (id === 22 && isSelected) {
+        setOtherRemarks("");
+      }
+
+      return isSelected
+        ? previous.filter((item) => item !== id)
+        : [...previous, id];
+    });
+  };
 
   const renderPreview = (document: DocumentItem) => {
     if (!document.uploaded || !document.documentId) {
@@ -450,8 +586,161 @@ export default function SPApplicationDetailsPage() {
     }
   };
 
+  const handleSubmitDiscrepancy = async () => {
+    if (selectedDiscrepancyIds.length === 0) {
+      return;
+    }
+
+    if (selectedDiscrepancyIds.includes(22) && otherRemarks.trim().length < 5) {
+      return;
+    }
+
+    try {
+      setDiscrepancySubmitting(true);
+      setDiscrepancyError("");
+
+      const response = await fetch(
+        `${API_BASE_URL}/sp-applications/${applicationId}/discrepancy`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            discrepancyIds: selectedDiscrepancyIds,
+            otherRemarks: otherRemarks.trim(),
+          }),
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to raise discrepancy.");
+      }
+
+      setShowDiscrepancyModal(false);
+      setSelectedDiscrepancyIds([]);
+      setOtherRemarks("");
+
+      showToast(
+        "success",
+        "Discrepancy has been raised successfully. The RRB can now review and update the application.",
+      );
+
+      router.refresh();
+    } catch (error) {
+      setDiscrepancyError(
+        error instanceof Error ? error.message : "Unable to raise discrepancy.",
+      );
+    } finally {
+      setDiscrepancySubmitting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
+        {toast && (
+  <div className="fixed right-5 top-5 z-[100] w-[calc(100%-40px)] max-w-md animate-in slide-in-from-top-3 fade-in duration-300">
+    <div
+      className={`flex items-start gap-3 rounded-xl border bg-white p-4 shadow-xl ${
+        toast.type === "success"
+          ? "border-green-200"
+          : "border-red-200"
+      }`}
+    >
+      <div
+        className={`mt-0.5 rounded-full p-2 ${
+          toast.type === "success"
+            ? "bg-green-100 text-green-600"
+            : "bg-red-100 text-red-600"
+        }`}
+      >
+        {toast.type === "success" ? (
+          <CheckCircle2 size={20} />
+        ) : (
+          <AlertCircle size={20} />
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-gray-900">
+          {toast.type === "success" ? "Success" : "Something went wrong"}
+        </p>
+        <p className="mt-1 text-sm leading-5 text-gray-600">
+          {toast.message}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setToast(null)}
+        className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+        aria-label="Close notification"
+      >
+        <X size={18} />
+      </button>
+    </div>
+  </div>
+)}
+{showApproveModal && (
+  <div className="fixed inset-0 z-[90] flex items-center justify-center bg-gray-950/50 p-4 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="approve-modal-title"
+      className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+    >
+      <div className="p-6">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-green-600">
+          <ShieldCheck size={30} />
+        </div>
+
+        <div className="mt-5 text-center">
+          <h2
+            id="approve-modal-title"
+            className="text-xl font-semibold text-gray-900"
+          >
+            Approve SP Application?
+          </h2>
+
+          <p className="mt-2 text-sm leading-6 text-gray-600">
+            Are you sure you want to approve this application?
+            Once approved, its status will change to Approved.
+          </p>
+
+          <p className="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-600">
+            Application ID:{" "}
+            <span className="font-semibold text-gray-900">
+              {applicationId}
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <div className="flex gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4">
+        <button
+          type="button"
+          onClick={() => setShowApproveModal(false)}
+          disabled={isApproving}
+          className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+        >
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          onClick={confirmApprove}
+          disabled={isApproving}
+          className="flex-1 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isApproving ? "Approving..." : "Yes, Approve"}
+        </button>
+      </div>
+    </div>
+  </div>
+)}
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -550,22 +839,129 @@ export default function SPApplicationDetailsPage() {
         <div className="mt-5 flex flex-wrap gap-3">
           <button
             type="button"
-            disabled
-            title="Approve SP Application"
-            className="inline-flex items-center justify-center rounded-lg bg-green-600 px-4 py-2.5 text-sm font-medium text-white opacity-60 cursor-not-allowed"
+            onClick={handleApprove}
+            disabled={isApproving}
+            className="rounded-lg bg-green-600 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Approve Application
+            {isApproving ? "Approving..." : "Approve"}
           </button>
           <button
             type="button"
-            disabled
-            title="Raise Discrepancy"
-            className="inline-flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-800 opacity-60 cursor-not-allowed"
+            onClick={handleRaiseDiscrepancy}
+            disabled={discrepancyLoading}
+            className="inline-flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Raise Discrepancy
+            {discrepancyLoading ? "Loading..." : "Raise Discrepancy"}
           </button>
         </div>
       </div>
+
+      {showDiscrepancyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-2xl rounded-xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b px-6 py-4">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">
+                  Raise Discrepancy
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Select one or more discrepancy reasons.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowDiscrepancyModal(false)}
+                className="text-xl text-gray-500 hover:text-gray-800"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="max-h-[40vh] overflow-y-auto px-6 py-4">
+              {discrepancyReasons.map((reason) => (
+                <label
+                  key={reason.id}
+                  className="flex cursor-pointer items-start gap-3 rounded-lg px-3 py-3 hover:bg-gray-50"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedDiscrepancyIds.includes(reason.id)}
+                    onChange={() => handleDiscrepancySelection(reason.id)}
+                    className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+
+                  <span className="text-sm text-gray-700">
+                    {reason.discrepancy}
+                  </span>
+                </label>
+              ))}
+            </div>
+            {selectedDiscrepancyIds.includes(22) && (
+              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+                <label
+                  htmlFor="otherRemarks"
+                  className="mb-2 block text-sm font-semibold text-gray-800"
+                >
+                  Other Discrepancy Remarks{" "}
+                  <span className="text-red-600">*</span>
+                </label>
+
+                <textarea
+                  id="otherRemarks"
+                  value={otherRemarks}
+                  onChange={(e) => setOtherRemarks(e.target.value)}
+                  placeholder="Please describe the discrepancy..."
+                  rows={3}
+                  maxLength={1000}
+                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+
+                <p className="mt-1 text-xs text-gray-500">
+                  Minimum 5 characters required.
+                </p>
+              </div>
+            )}
+            <div className="border-t px-6 py-4">
+              {discrepancyError && (
+                <p className="mb-3 text-right text-sm text-red-600">
+                  {discrepancyError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-500">
+                  {selectedDiscrepancyIds.length} selected
+                </span>
+
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowDiscrepancyModal(false)}
+                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSubmitDiscrepancy}
+                    disabled={
+                      discrepancySubmitting ||
+                      selectedDiscrepancyIds.length === 0 ||
+                      (selectedDiscrepancyIds.includes(22) &&
+                        otherRemarks.trim().length < 5)
+                    }
+                    className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {discrepancySubmitting ? "Submitting..." : "Submit"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Download Options */}
       <div className="rounded-xl border border-border bg-card p-5">
