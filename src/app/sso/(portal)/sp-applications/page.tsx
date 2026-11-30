@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -27,6 +26,7 @@ type ApplicationsResponse = {
   message: string;
   data: SPApplication[];
   total: number;
+  userRole: string;
 };
 
 const API_BASE_URL =
@@ -38,20 +38,32 @@ const initialFilters: SearchFilters = {
   status: "",
 };
 
-const statusOptions = [
-  { value: "", label: "All Statuses" },
-  { value: "SUBMITTED", label: "Submitted" },
-  { value: "APPROVED", label: "Approved" },
-];
+// const statusOptions = [
+//   { value: "", label: "All Statuses" },
+//   { value: "SUBMITTED", label: "Submitted" },
+//   { value: "APPROVED", label: "Approved" },
+// ];
 
 export default function SPApplicationsPage() {
   const router = useRouter();
-
+  const [userRole, setUserRole] = useState("");
   const [filters, setFilters] = useState<SearchFilters>(initialFilters);
   const [applications, setApplications] = useState<SPApplication[]>([]);
   const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState("");
+
+  const statusOptions =
+    userRole === "LICENSING_EXECUTIVE"
+      ? [
+          { value: "", label: "All Statuses" },
+          { value: "SUBMITTED", label: "Submitted" },
+          { value: "APPROVED", label: "Approved" },
+        ]
+      : [
+          { value: "", label: "All Statuses" },
+          { value: "DISCREPANCY", label: "Discrepancy" },
+        ];
 
   const fetchApplications = useCallback(
     async (activeFilters: SearchFilters) => {
@@ -102,6 +114,7 @@ export default function SPApplicationsPage() {
 
         setApplications(responseData.data ?? []);
         setTotal(responseData.total ?? 0);
+        setUserRole(responseData.userRole ?? "");
       } catch (error) {
         setApplications([]);
         setTotal(0);
@@ -159,9 +172,7 @@ export default function SPApplicationsPage() {
     <div className="space-y-6">
       {/* Search Section */}
       <div className="rounded-xl border border-border bg-card p-5">
-        <h3 className="mb-4 text-base font-semibold">
-          Search Applications
-        </h3>
+        <h3 className="mb-4 text-base font-semibold">Search Applications</h3>
 
         <form onSubmit={handleSearch}>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -219,9 +230,7 @@ export default function SPApplicationsPage() {
               <select
                 id="status"
                 value={filters.status}
-                onChange={(event) =>
-                  updateFilter("status", event.target.value)
-                }
+                onChange={(event) => updateFilter("status", event.target.value)}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               >
                 {statusOptions.map((option) => (
@@ -263,7 +272,9 @@ export default function SPApplicationsPage() {
           <div>
             <h3 className="font-semibold">Application List</h3>
             <p className="mt-1 text-xs text-muted">
-              Submitted and approved SP applications
+              {userRole === "LICENSING_EXECUTIVE"
+                ? "Submitted and approved SP applications"
+                : "SP applications requiring discrepancy correction"}
             </p>
           </div>
 
@@ -281,9 +292,7 @@ export default function SPApplicationsPage() {
                 <th className="px-5 py-4 font-semibold">URN No</th>
                 <th className="px-5 py-4 font-semibold">Remarks</th>
                 <th className="px-5 py-4 font-semibold">Status</th>
-                <th className="px-5 py-4 text-center font-semibold">
-                  Actions
-                </th>
+                <th className="px-5 py-4 text-center font-semibold">Actions</th>
               </tr>
             </thead>
 
@@ -351,13 +360,9 @@ export default function SPApplicationsPage() {
                       {application.employeeId || "-"}
                     </td>
 
-                    <td className="px-5 py-4">
-                      {application.urnNo || "-"}
-                    </td>
+                    <td className="px-5 py-4">{application.urnNo || "-"}</td>
 
-                    <td className="px-5 py-4">
-                      {application.remarks || "-"}
-                    </td>
+                    <td className="px-5 py-4">{application.remarks || "-"}</td>
 
                     <td className="px-5 py-4">
                       <span

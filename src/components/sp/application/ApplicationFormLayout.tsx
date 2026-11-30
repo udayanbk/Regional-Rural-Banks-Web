@@ -9,10 +9,12 @@ export default function ApplicationFormLayout({
   currentStep,
   title,
   children,
+  heading = "New SP Application",
 }: {
   currentStep: number;
   title: string;
   children: ReactNode;
+  heading?: string;
 }) {
   const { completedStep } = useApplicationForm();
 
@@ -20,7 +22,7 @@ export default function ApplicationFormLayout({
     <div className="mx-auto w-full max-w-7xl px-3 py-4 md:px-3 md:py-5">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-800">
-          New SP Application
+          {heading}
         </h1>
         <p className="mt-1 text-sm text-gray-500">
           Complete all three steps to submit your application.

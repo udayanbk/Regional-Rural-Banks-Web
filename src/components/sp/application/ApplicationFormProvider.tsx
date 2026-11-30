@@ -5,7 +5,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 
 export type PrimaryFormData = {
   candidate_name: string;
-  id_number: string;
+  rrbSpNumber: string;
   cust_email: string;
   second_email: string;
   branch_id: number;
@@ -57,7 +57,7 @@ const getToday = () => {
 const initialDraft: ApplicationDraft = {
   primary: {
     candidate_name: "",
-    id_number: "",
+    rrbSpNumber: "",
     cust_email: "",
     second_email: "",
     branch_id: 0,
