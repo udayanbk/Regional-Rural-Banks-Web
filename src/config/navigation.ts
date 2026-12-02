@@ -60,6 +60,11 @@ export const ssoNavigation: NavigationItem[] = [
     icon: LayoutDashboard,
   },
   {
+    label: "RRB Registrations",
+    href: "/sso/registrations",
+    icon: ClipboardCheck,
+  },
+  {
     label: "SP Applications",
     href: "/sso/sp-applications",
     icon: FileText,

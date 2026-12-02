@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, UserPlus } from "lucide-react";
+import { isAtLeast18 } from "@/lib/helpers";
 
 type PortalType = "SP" | "SSO";
 
@@ -34,9 +35,9 @@ type BankOption = {
 
 type BranchOption = {
   id: number;
+  bankId: number;
   branchCode: string;
   branchName: string;
-  parentBranchId: number | null;
 };
 
 type BranchDetails = BranchOption & {
@@ -80,20 +81,16 @@ const userTypeOptions = {
 
 export default function SPRegisterForm() {
   const [loading, setLoading] = useState(false);
+  const [banksLoading, setBanksLoading] = useState(false);
   const [form, setForm] = useState<FormValues>(initialValues);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const API_URL = process.env.NEXT_PUBLIC_API_URL;
-
   const [banks, setBanks] = useState<BankOption[]>([]);
-  const [branches, setBranches] = useState<BranchOption[]>([]);
-  const [branchDetails, setBranchDetails] = useState<BranchDetails | null>(
-    null,
-  );
-
-  const [banksLoading, setBanksLoading] = useState(true);
-  const [branchesLoading, setBranchesLoading] = useState(false);
-  const [branchDetailsLoading, setBranchDetailsLoading] = useState(false);
+  const [branchSearch, setBranchSearch] = useState("");
+  const [branchResults, setBranchResults] = useState<BranchOption[]>([]);
+  const [branchLoading, setBranchLoading] = useState(false);
+  const [showBranchResults, setShowBranchResults] = useState(false);
 
   const [bankError, setBankError] = useState("");
   const [branchError, setBranchError] = useState("");
@@ -134,20 +131,24 @@ export default function SPRegisterForm() {
   }, []);
 
   useEffect(() => {
-    if (!form.branchId) {
-      setBranchDetails(null);
+    const bankId = Number(form.bankId);
+    const query = branchSearch.trim();
+
+    if (!bankId || query.length < 2 || !form.portal || form.portal !== "SP") {
+      setBranchResults([]);
+      setBranchLoading(false);
       return;
     }
 
     const controller = new AbortController();
 
-    async function fetchBranchDetails() {
+    const timeout = setTimeout(async () => {
       try {
-        setBranchDetailsLoading(true);
-        setBranchDetails(null);
+        setBranchLoading(true);
+        setBranchError("");
 
         const response = await fetch(
-          `${API_URL}/banks/branches/${form.branchId}`,
+          `${API_URL}/banks/public/branches/search?bankId=${bankId}&q=${encodeURIComponent(query)}`,
           {
             signal: controller.signal,
             cache: "no-store",
@@ -155,26 +156,30 @@ export default function SPRegisterForm() {
         );
 
         if (!response.ok) {
-          throw new Error("Unable to fetch branch details.");
+          throw new Error("Unable to search branches.");
         }
 
-        const data: BranchDetails = await response.json();
-        setBranchDetails(data);
+        const result: BranchOption[] = await response.json();
+
+        setBranchResults(result);
+        setShowBranchResults(true);
       } catch (error) {
         if (error instanceof Error && error.name !== "AbortError") {
+          setBranchResults([]);
           setBranchError(error.message);
         }
       } finally {
         if (!controller.signal.aborted) {
-          setBranchDetailsLoading(false);
+          setBranchLoading(false);
         }
       }
-    }
+    }, 300);
 
-    void fetchBranchDetails();
-
-    return () => controller.abort();
-  }, [form.branchId]);
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [branchSearch, form.bankId, form.portal]);
 
   function updateField<K extends keyof FormValues>(
     field: K,
@@ -183,19 +188,45 @@ export default function SPRegisterForm() {
     setForm((current) => ({
       ...current,
       [field]: value,
-      ...(field === "portal"
-        ? {
-            userType: "",
-            bankId: "",
-            branchId: "",
-          }
-        : {}),
+      ...(field === "portal" ? { userType: "", bankId: "", branchId: "" } : {}),
       ...(field === "bankId" ? { branchId: "" } : {}),
     }));
+
+    if (field === "bankId" || field === "portal") {
+      setBranchSearch("");
+      setBranchResults([]);
+      setShowBranchResults(false);
+      setBranchError("");
+    }
+  }
+
+  function handleBranchSearch(value: string) {
+    setBranchSearch(value);
+
+    setForm((current) => ({
+      ...current,
+      branchId: "",
+    }));
+
+    setShowBranchResults(true);
+    setBranchError("");
+  }
+
+  function handleBranchSelect(branch: BranchOption) {
+    setForm((current) => ({
+      ...current,
+      branchId: String(branch.id),
+    }));
+
+    setBranchSearch(`${branch.branchCode} - ${branch.branchName}`);
+    setBranchResults([]);
+    setShowBranchResults(false);
+    setBranchError("");
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     setError("");
 
     if (
@@ -210,6 +241,11 @@ export default function SPRegisterForm() {
       !/^\d{10}$/.test(form.mobileNo)
     ) {
       setError("Please enter all required details correctly.");
+      return;
+    }
+
+    if (!isAtLeast18(form.dateOfBirth)) {
+      setError("Employee must be at least 18 years old.");
       return;
     }
 
@@ -375,57 +411,76 @@ export default function SPRegisterForm() {
             )}
           </div>
 
-          {/* Branch */}
-          <div>
+          {/* Branch Autocomplete */}
+          <div className="relative">
             <label
-              htmlFor="branchId"
+              htmlFor="branchSearch"
               className="mb-2 block text-sm font-medium"
             >
               Branch (Optional)
             </label>
 
-            <select
-              id="branchId"
-              // required
-              value={form.branchId}
-              disabled={
-                !form.bankId || branchesLoading || branches.length === 0
-              }
-              onChange={(event) => {
-                setBranchError("");
-                updateField("branchId", event.target.value);
+            <input
+              id="branchSearch"
+              type="text"
+              value={branchSearch}
+              autoComplete="off"
+              disabled={!form.bankId}
+              onChange={(event) => handleBranchSearch(event.target.value)}
+              onFocus={() => {
+                if (form.bankId && !form.branchId) {
+                  setShowBranchResults(true);
+                }
               }}
-              className={inputClass}
-            >
-              <option value="">
-                {!form.bankId
-                  ? "Select Bank First"
-                  : branchesLoading
-                    ? "Loading branches..."
-                    : branches.length === 0
-                      ? "No Branch Available (Optional)"
-                      : "Select Branch (Optional)"}
-              </option>
+              placeholder={
+                form.bankId
+                  ? "Search branch code or branch name"
+                  : "Select Bank First"
+              }
+              className={`${inputClass} disabled:cursor-not-allowed disabled:bg-gray-100`}
+            />
 
-              {branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.branchName} ({branch.branchCode})
-                </option>
-              ))}
-            </select>
+            {showBranchResults &&
+              !form.branchId &&
+              form.bankId &&
+              branchSearch.trim().length >= 2 && (
+                <div className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+                  {branchLoading && (
+                    <p className="px-4 py-3 text-sm text-gray-500">
+                      Searching branches...
+                    </p>
+                  )}
+
+                  {!branchLoading &&
+                    branchResults.map((branch) => (
+                      <button
+                        key={branch.id}
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => handleBranchSelect(branch)}
+                        className="block w-full border-b border-gray-100 px-4 py-3 text-left hover:bg-blue-50"
+                      >
+                        <span className="block text-sm font-medium text-gray-800">
+                          {branch.branchCode}
+                        </span>
+                        <span className="block text-xs text-gray-500">
+                          {branch.branchName}
+                        </span>
+                      </button>
+                    ))}
+                  {!branchLoading &&
+                    !branchError &&
+                    branchResults.length === 0 && (
+                      <p className="px-4 py-3 text-sm text-gray-500">
+                        No matching branches found.
+                      </p>
+                    )}
+                </div>
+              )}
 
             {branchError && (
               <p className="mt-1 text-xs text-red-600">{branchError}</p>
             )}
-
-            {!branchesLoading &&
-              form.bankId &&
-              branches.length === 0 &&
-              !branchError && (
-                <p className="mt-1 text-xs text-muted">
-                  No active branches available for this bank.
-                </p>
-              )}
           </div>
 
           {/* Employee ID */}
@@ -497,17 +552,23 @@ export default function SPRegisterForm() {
             >
               Date of Birth *
             </label>
-
             <input
-              id="dateOfBirth"
               type="date"
-              required
-              max={new Date().toISOString().slice(0, 10)}
+              className={inputClass}
+              name="dateOfBirth"
+              max={
+                new Date(
+                  new Date().getFullYear() - 18,
+                  new Date().getMonth(),
+                  new Date().getDate(),
+                )
+                  .toISOString()
+                  .split("T")[0]
+              }
               value={form.dateOfBirth}
               onChange={(event) =>
                 updateField("dateOfBirth", event.target.value)
               }
-              className={inputClass}
             />
           </div>
 
