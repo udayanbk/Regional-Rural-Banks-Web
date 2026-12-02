@@ -3,143 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import ApplicationFormLayout from "@/components/sp/application/ApplicationFormLayout";
-
-type DocumentKey =
-  | "candidatePhoto"
-  | "candidateSignature"
-  | "panCard"
-  | "addressProof"
-  | "educationProof"
-  | "employeeIdCard"
-  | "otherDocument";
-
-type BackendDocumentType =
-  | "candidate_photo"
-  | "candidate_signature"
-  | "pan_card"
-  | "address_proof"
-  | "education_proof"
-  | "emp_id_card"
-  | "other_doc";
-
-type DocumentConfig = {
-  key: DocumentKey;
-  backendType: BackendDocumentType;
-  label: string;
-  mandatory: boolean;
-  maxSize: number;
-  allowedExtensions?: string[];
-  description: string;
-};
-
-type UploadedDocument = {
-  id?: number;
-  documentType?: string;
-  fileName?: string | null;
-  actualFileName?: string | null;
-  mimeType?: string | null;
-  createdAt?: string | null;
-} | null;
-
-type DocumentStatus = {
-  applicationId: number;
-  totalDocuments: number;
-  uploadedCount: number;
-  pendingCount: number;
-  optionalPendingCount: number;
-  allMandatoryUploaded: boolean;
-  canSubmit: boolean;
-  documents: Record<string, UploadedDocument> | UploadedDocument[];
-};
+import DocumentUploadCard from "@/components/documents/DocumentUploadCard";
+import { BackendDocumentType, documentConfigs, DocumentKey, documentKeyByBackendType, DocumentStatus, emptyUploadedDocuments, UploadedDocument } from "@/components/documents/documentConfigTypes";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4444/api/v1";
 
 const KB = 1024;
-
-const documentConfigs: DocumentConfig[] = [
-  {
-    key: "candidatePhoto",
-    backendType: "candidate_photo",
-    label: "Candidate Photo",
-    mandatory: true,
-    maxSize: 100 * KB,
-    allowedExtensions: [".jpg", ".jpeg"],
-    description: "JPG / JPEG only, maximum 100 KB",
-  },
-  {
-    key: "candidateSignature",
-    backendType: "candidate_signature",
-    label: "Candidate Signature",
-    mandatory: true,
-    maxSize: 100 * KB,
-    allowedExtensions: [".jpg", ".jpeg"],
-    description: "JPG / JPEG only, maximum 100 KB",
-  },
-  {
-    key: "panCard",
-    backendType: "pan_card",
-    label: "PAN Card",
-    mandatory: true,
-    maxSize: 500 * KB,
-    description: "JPG / JPEG / PNG / PDF, maximum 500 KB",
-  },
-  {
-    key: "addressProof",
-    backendType: "address_proof",
-    label: "Address Proof",
-    mandatory: true,
-    maxSize: 500 * KB,
-    description: "JPG / JPEG / PNG / PDF, maximum 500 KB",
-  },
-  {
-    key: "educationProof",
-    backendType: "education_proof",
-    label: "Education Proof",
-    mandatory: true,
-    maxSize: 500 * KB,
-    description: "JPG / JPEG / PNG / PDF, maximum 500 KB",
-  },
-  {
-    key: "employeeIdCard",
-    backendType: "emp_id_card",
-    label: "Employee ID Card",
-    mandatory: true,
-    maxSize: 500 * KB,
-    description: "JPG / JPEG / PNG / PDF, maximum 500 KB",
-  },
-  {
-    key: "otherDocument",
-    backendType: "other_doc",
-    label: "Other / Extra Document",
-    mandatory: false,
-    maxSize: 500 * KB,
-    description: "Optional · JPG / JPEG / PNG / PDF, maximum 500 KB",
-  },
-];
-
-const documentKeyByBackendType: Record<BackendDocumentType, DocumentKey> = {
-  candidate_photo: "candidatePhoto",
-  candidate_signature: "candidateSignature",
-  pan_card: "panCard",
-  address_proof: "addressProof",
-  education_proof: "educationProof",
-  emp_id_card: "employeeIdCard",
-  other_doc: "otherDocument",
-};
-
-const emptyUploadedDocuments = (): Record<DocumentKey, UploadedDocument> => ({
-  candidatePhoto: null,
-  candidateSignature: null,
-  panCard: null,
-  addressProof: null,
-  educationProof: null,
-  employeeIdCard: null,
-  otherDocument: null,
-});
-
-const formatFileSize = (bytes: number) =>
-  bytes < KB ? `${bytes} bytes` : `${(bytes / KB).toFixed(2)} KB`;
 
 function getErrorMessage(response: any, fallback: string) {
   const message = response?.message;
@@ -358,8 +228,6 @@ export default function DocumentUploadPage() {
         setStatus(data);
         setUploadedDocuments(normalizeDocuments(data.documents));
       } else {
-        // API returned success without a JSON response body.
-        // Refresh document status from the backend.
         await loadDocumentStatus(applicationId);
       }
 
@@ -481,102 +349,20 @@ export default function DocumentUploadPage() {
             </span>
           </div>
         </div>
-
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          {documentConfigs.map((config, index) => {
-            const uploadedDocument = uploadedDocuments[config.key];
-            const selectedFile = selectedFiles[config.key];
-            const error = errors[config.key];
-            const isUploading = Boolean(uploading[config.key]);
-
-            const fileName =
-              uploadedDocument?.actualFileName || uploadedDocument?.fileName;
-
-            return (
-              <div
-                key={config.key}
-                className={`rounded-xl border p-4 sm:p-5 ${
-                  error ? "border-red-300 bg-red-50/30" : "border-gray-200"
-                }`}
-              >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <label
-                      htmlFor={config.key}
-                      className="block text-sm font-semibold text-gray-800"
-                    >
-                      {index + 1}. {config.label}
-                      {config.mandatory ? (
-                        <span className="ml-1 text-red-500">*</span>
-                      ) : (
-                        <span className="ml-2 text-xs font-normal text-gray-500">
-                          (Optional)
-                        </span>
-                      )}
-                    </label>
-
-                    <p className="mt-1 text-xs text-gray-500">
-                      {config.description}
-                    </p>
-                  </div>
-
-                  {isUploading ? (
-                    <span className="w-fit rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
-                      Uploading...
-                    </span>
-                  ) : uploadedDocument ? (
-                    <span className="w-fit rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700">
-                      Uploaded
-                    </span>
-                  ) : (
-                    <span className="w-fit rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600">
-                      Pending
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-4">
-                  <input
-                    id={config.key}
-                    type="file"
-                    accept={
-                      config.allowedExtensions?.join(",") ??
-                      ".jpg,.jpeg,.png,.pdf"
-                    }
-                    disabled={isUploading || !applicationId}
-                    onChange={(event) => {
-                      const file = event.target.files?.[0] ?? null;
-
-                      void handleFileChange(config.key, file);
-
-                      // Allow selecting the same file again.
-                      event.target.value = "";
-                    }}
-                    className="block w-full cursor-pointer rounded-lg border border-gray-300 bg-white text-sm text-gray-700 file:mr-4 file:cursor-pointer file:border-0 file:bg-gray-100 file:px-4 file:py-3 file:text-sm file:font-medium file:text-gray-700 hover:file:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-60"
-                  />
-                </div>
-
-                {selectedFile && isUploading && (
-                  <p className="mt-2 break-all text-xs text-blue-700">
-                    Uploading {selectedFile.name}...
-                  </p>
-                )}
-
-                {uploadedDocument && (
-                  <div className="mt-3 rounded-lg bg-green-50 p-3">
-                    <p className="break-all text-sm font-medium text-green-800">
-                      {fileName || "Document uploaded"}
-                    </p>
-                    <p className="mt-1 text-xs text-green-700">
-                      Saved successfully. Select another file to replace it.
-                    </p>
-                  </div>
-                )}
-
-                {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-              </div>
-            );
-          })}
+          {documentConfigs.map((config, index) => (
+            <DocumentUploadCard
+              key={config.key}
+              config={config}
+              index={index}
+              uploaded={Boolean(uploadedDocuments[config.key])}
+              selectedFile={selectedFiles[config.key]}
+              error={errors[config.key]}
+              isUploading={Boolean(uploading[config.key])}
+              disabled={!applicationId}
+              onFileChange={(file) => void handleFileChange(config.key, file)}
+            />
+          ))}
         </div>
 
         <div className="flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">

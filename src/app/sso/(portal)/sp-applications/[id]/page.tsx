@@ -79,6 +79,7 @@ export default function SPApplicationDetailsPage() {
   const router = useRouter();
   const applicationId = params.id;
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [applicationNumber, setApplicationNumber] = useState(false);
   const [zipLoading, setZipLoading] = useState(false);
   const [documentsPdfLoading, setDocumentsPdfLoading] = useState(false);
   const [spKycLoading, setSpKycLoading] = useState(false);
@@ -142,6 +143,7 @@ export default function SPApplicationDetailsPage() {
       }
       setUserRole(result.userRole ?? "");
       setApplicationStatus(result.data.applicationStatus ?? "");
+      setApplicationNumber(result.data.applicationNumber ?? "");
       const documentData = result.data.documents as Record<
         string,
         DocumentMetadata
@@ -631,8 +633,9 @@ export default function SPApplicationDetailsPage() {
         "success",
         "Discrepancy has been raised successfully. The RRB can now review and update the application.",
       );
+      // router.refresh();
+      router.replace('/sso/sp-applications');
 
-      router.refresh();
     } catch (error) {
       setDiscrepancyError(
         error instanceof Error ? error.message : "Unable to raise discrepancy.",
@@ -712,9 +715,9 @@ export default function SPApplicationDetailsPage() {
                 </p>
 
                 <p className="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-600">
-                  Application ID:{" "}
+                  Application Number:{" "}
                   <span className="font-semibold text-gray-900">
-                    {applicationId}
+                    {applicationNumber}
                   </span>
                 </p>
               </div>
@@ -757,7 +760,7 @@ export default function SPApplicationDetailsPage() {
           <h1 className="text-xl font-semibold">SP Application Documents</h1>
 
           <p className="mt-1 text-sm text-muted">
-            Application ID: {applicationId}
+            Application Number: {applicationNumber}
           </p>
         </div>
       </div>
@@ -809,9 +812,9 @@ export default function SPApplicationDetailsPage() {
                       <h3 className="truncate text-sm font-semibold">
                         {document.label}
                       </h3>
-                      <p className="mt-1 break-all text-xs text-muted">
+                      {/* <p className="mt-1 break-all text-xs text-muted">
                         {document.actualFileName || "No file selected"}
-                      </p>
+                      </p> */}
                     </div>
                   </div>
 
