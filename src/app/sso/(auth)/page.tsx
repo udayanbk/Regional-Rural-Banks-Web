@@ -1,5 +1,6 @@
 import LoginShowcase from "@/components/auth/LoginShowcase";
 import SSOLoginForm from "@/components/auth/SSOLoginForm";
+import { appUrl } from "@/lib/app-url";
 import { ExternalLink } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,14 +12,12 @@ export default function SSOLoginPage() {
       <section className="flex flex-col min-h-screen items-center justify-center bg-card px-6 py-10">
         <div className="relative h-48 w-48 shrink-0 mb-8">
           <Image
-            src="/rrb/images/rrb_bank.jpg"
+            src={appUrl("/images/rrb_bank.jpg")}
             alt="Regional Rural Banks Logo"
-            // fill
             priority
-            // sizes="84px"
             width={84}
             height={84}
-            className="object-contain"
+            className="h-auto w-[84px] object-contain"
           />
         </div>
         <div className="w-full max-w-sm">

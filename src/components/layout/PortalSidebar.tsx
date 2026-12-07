@@ -5,6 +5,7 @@ import LogoutButton from "@/components/auth/LogoutButton";
 import { hasPermission } from "@/lib/permissions";
 import type { AuthUser, PortalType } from "@/types/auth";
 import type { NavigationItem } from "@/config/navigation";
+import { appUrl } from "@/lib/app-url";
 
 interface PortalSidebarProps {
   portal: PortalType;
@@ -27,14 +28,12 @@ export default function PortalSidebar({
       <div className="flex h-40 shrink-0 items-center gap-3 border-b border-border px-6">
         <div className="relative h-32 w-32 shrink-0">
           <Image
-            src="/rrb/images/rrb_bank.jpg"
+            src={appUrl("/images/rrb_bank.jpg")}
             alt="Regional Rural Banks Logo"
-            // fill
             priority
-            // sizes="84px"
             width={84}
             height={84}
-            className="object-contain"
+            className="h-auto w-[84px] object-contain"
           />
         </div>
 

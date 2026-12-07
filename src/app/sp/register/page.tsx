@@ -1,5 +1,6 @@
 import Image from "next/image";
 import SPRegisterForm from "@/components/auth/SPRegisterForm";
+import { appUrl } from "@/lib/app-url";
 
 export default function SPRegisterPage() {
   return (
@@ -8,14 +9,12 @@ export default function SPRegisterPage() {
         <div className="mb-8 flex flex-col items-center gap-3">
           <div className="relative h-28 w-28">
             <Image
-              src="/rrb/images/rrb_bank.jpg"
+              src={appUrl("/images/rrb_bank.jpg")}
               alt="Regional Rural Banks Logo"
-              // fill
               priority
-              // sizes="112px"
               width={112}
               height={112}
-              className="object-contain"
+              className="h-auto w-[112px] object-contain"
             />
           </div>
 

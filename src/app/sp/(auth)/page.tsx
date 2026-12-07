@@ -3,6 +3,7 @@ import SPLoginForm from "@/components/auth/SPLoginForm";
 import LoginShowcase from "@/components/auth/LoginShowcase";
 import Link from "next/link";
 import { ExternalLink, UserRound } from "lucide-react";
+import { appUrl } from "@/lib/app-url";
 
 export default function SPLoginPage() {
   return (
@@ -11,14 +12,12 @@ export default function SPLoginPage() {
       <section className="flex flex-col min-h-screen items-center justify-center bg-card px-6 py-10">
         <div className="relative h-48 w-48 shrink-0 mb-8">
           <Image
-            src="/rrb/images/rrb_bank.jpg"
+            src={appUrl("/images/rrb_bank.jpg")}
             alt="Regional Rural Banks Logo"
-            // fill
             priority
-            // sizes="84px"
             width={84}
             height={84}
-            className="object-contain"
+            className="h-auto w-[84px] object-contain"
           />
         </div>
         <div className="w-full max-w-sm">
