@@ -27,7 +27,7 @@ export default function PortalSidebar({
       <div className="flex h-40 shrink-0 items-center gap-3 border-b border-border px-6">
         <div className="relative h-32 w-32 shrink-0">
           <Image
-            src="/images/rrb_bank.jpg"
+            src="/rrb/images/rrb_bank.jpg"
             alt="Regional Rural Banks Logo"
             // fill
             priority

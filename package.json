@@ -6,7 +6,13 @@
   "scripts": {
     "dev": "next dev --webpack -p 3333",
     "build": "next build",
+    "build-uat": "APP_ENV=uat node scripts/run-next.mjs build",
+    "build-production": "APP_ENV=production node scripts/run-next.mjs build",
     "start": "next start",
+    "start-uat": "APP_ENV=uat next start -p 8041",
+    "start-production": "APP_ENV=production next start -p 8041",
+    "pm2-start-uat": "npm run build-uat && pm2 start ecosystem.config.cjs --env uat",
+    "pm2-start-prod": "npm run build-production && pm2 start ecosystem.config.cjs --env production",
     "lint": "eslint"
   },
   "dependencies": {

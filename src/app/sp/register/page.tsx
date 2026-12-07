@@ -8,7 +8,7 @@ export default function SPRegisterPage() {
         <div className="mb-8 flex flex-col items-center gap-3">
           <div className="relative h-28 w-28">
             <Image
-              src="/images/rrb_bank.jpg"
+              src="/rrb/images/rrb_bank.jpg"
               alt="Regional Rural Banks Logo"
               // fill
               priority

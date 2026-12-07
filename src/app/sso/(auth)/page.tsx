@@ -11,7 +11,7 @@ export default function SSOLoginPage() {
       <section className="flex flex-col min-h-screen items-center justify-center bg-card px-6 py-10">
         <div className="relative h-48 w-48 shrink-0 mb-8">
           <Image
-            src="/images/rrb_bank.jpg"
+            src="/rrb/images/rrb_bank.jpg"
             alt="Regional Rural Banks Logo"
             // fill
             priority
