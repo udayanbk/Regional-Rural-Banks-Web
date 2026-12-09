@@ -63,38 +63,43 @@ export const ssoNavigation: NavigationItem[] = [
     label: "RRB Registrations",
     href: "/sso/registrations",
     icon: ClipboardCheck,
+    permission: "sp-registrations",
+
   },
   {
     label: "SP Applications",
     href: "/sso/sp-applications",
     icon: FileText,
+    permission: "sp-applications",
+  },
+  {
+    label: "URN Generation",
+    href: "/sso/sp-applications",
+    icon: FileText,
+    permission: "urn-generations",
   },
   {
     label: "RRB Employees",
     href: "/sso/rrb_employee",
     icon: ClipboardCheck,
+    permission: "rrb-employees",
   },
   {
     label: "Branch Master",
     href: "/sso/branch-master",
     icon: AlertCircle,
+    permission: "branch-master",
   },
   {
     label: "Examinations",
     href: "/sso/examinations",
     icon: GraduationCap,
-    permission: "exam.view",
+    permission: "sp-exams",
   },
   {
-    label: "Employee Master",
-    href: "/sso/employees",
+    label: "SSO SBIG Master",
+    href: "/sso/sbig-employees",
     icon: Users,
-    permission: "employee.view",
-  },
-  {
-    label: "Exam Results",
-    href: "/sso/results",
-    icon: Upload,
-    permission: "result.view",
-  },
+    permission: "sbig-sso",
+  }
 ];

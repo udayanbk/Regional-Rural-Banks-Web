@@ -12,6 +12,12 @@ import {
   X,
   ShieldCheck,
 } from "lucide-react";
+import {
+  SSO_EDITOR_ROLES,
+  SSO_LICENSING_ROLES,
+  SSO_URN_BATCH_ID_ROLES,
+} from "@/config/constants";
+import CommonModal from "@/components/common/commonModal";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4444/api/v1";
@@ -87,10 +93,12 @@ export default function SPApplicationDetailsPage() {
   const [discrepancySubmitting, setDiscrepancySubmitting] = useState(false);
   const [isApproving, setIsApproving] = useState(false);
   const [showApproveModal, setShowApproveModal] = useState(false);
+  const [showUrnModal, setShowUrnModal] = useState(false);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState("");
   const [userRole, setUserRole] = useState("");
+  const [urnNumber, setUrnNumber] = useState("");
   const [applicationStatus, setApplicationStatus] = useState("");
 
   const [showDiscrepancyModal, setShowDiscrepancyModal] = useState(false);
@@ -101,7 +109,9 @@ export default function SPApplicationDetailsPage() {
     number[]
   >([]);
   const [discrepancyLoading, setDiscrepancyLoading] = useState(false);
+  const [isGeneratingUrn, setIsGeneratingUrn] = useState(false);
   const [discrepancyError, setDiscrepancyError] = useState("");
+  const [urnGenerateError, setUrnGenerateError] = useState("");
 
   const showToast = (type: "success" | "error", message: string) => {
     setToast({ type, message });
@@ -281,6 +291,11 @@ export default function SPApplicationDetailsPage() {
 
   const handleApprove = () => {
     setShowApproveModal(true);
+  };
+
+  const cancelUrnModal = () => {
+    setShowUrnModal(false);
+    setUrnGenerateError("");
   };
 
   const confirmApprove = async () => {
@@ -634,14 +649,53 @@ export default function SPApplicationDetailsPage() {
         "Discrepancy has been raised successfully. The RRB can now review and update the application.",
       );
       // router.refresh();
-      router.replace('/sso/sp-applications');
-
+      router.replace("/sso/sp-applications");
     } catch (error) {
       setDiscrepancyError(
         error instanceof Error ? error.message : "Unable to raise discrepancy.",
       );
     } finally {
       setDiscrepancySubmitting(false);
+    }
+  };
+
+  const handleGenerateUrn = async () => {
+    try {
+      setIsGeneratingUrn(true);
+
+      const response = await fetch(
+        `${API_BASE_URL}/sp-applications/generate-urn`,
+        {
+          method: "POST",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            applicationId,
+            urnNumber,
+          }),
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Unable to load discrepancy reasons.",
+        );
+      }
+
+      // setDiscrepancyReasons(result.data || []);
+      // setSelectedDiscrepancyIds([]);
+      // setShowDiscrepancyModal(true);
+    } catch (error) {
+      setUrnGenerateError(
+        error instanceof Error ? error.message : "Unable to generate URN.",
+      );
+    } finally {
+      setIsGeneratingUrn(false);
     }
   };
 
@@ -688,63 +742,65 @@ export default function SPApplicationDetailsPage() {
           </div>
         </div>
       )}
-      {showApproveModal && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-gray-950/50 p-4 backdrop-blur-sm">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="approve-modal-title"
-            className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+
+      <CommonModal
+        open={showUrnModal}
+        onClose={cancelUrnModal}
+        title="Generate URN Number"
+        description="Please enter the URN number to generate for this application."
+        icon={<ShieldCheck size={30} />}
+        closeDisabled={isGeneratingUrn}
+        buttons={[
+          {
+            label: "Cancel",
+            variant: "secondary",
+            onClick: cancelUrnModal,
+            disabled: isGeneratingUrn,
+          },
+          {
+            label: "Generate URN",
+            variant: "primary",
+            onClick: handleGenerateUrn,
+            loading: isGeneratingUrn,
+            loadingText: "Generating...",
+            disabled: !urnNumber.trim(),
+          },
+        ]}
+      >
+        <div>
+          <p className="mb-4 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-600">
+            Application Number:{" "}
+            <span className="font-semibold text-gray-900">
+              {applicationNumber}
+            </span>
+          </p>
+
+          <label
+            htmlFor="urnNumber"
+            className="mb-2 block text-sm font-medium text-gray-700"
           >
-            <div className="p-6">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-green-600">
-                <ShieldCheck size={30} />
-              </div>
+            URN Number <span className="text-red-500">*</span>
+          </label>
 
-              <div className="mt-5 text-center">
-                <h2
-                  id="approve-modal-title"
-                  className="text-xl font-semibold text-gray-900"
-                >
-                  Approve SP Application?
-                </h2>
+          <input
+            id="urnNumber"
+            type="text"
+            maxLength={25}
+            value={urnNumber}
+            onChange={(e) => setUrnNumber(e.target.value)}
+            placeholder="Enter URN number"
+            className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          />
 
-                <p className="mt-2 text-sm leading-6 text-gray-600">
-                  Are you sure you want to approve this application? Once
-                  approved, its status will change to Approved.
-                </p>
+          <p className="mt-1 text-right text-xs text-gray-400">
+            {urnNumber.length}/25 characters
+          </p>
 
-                <p className="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-600">
-                  Application Number:{" "}
-                  <span className="font-semibold text-gray-900">
-                    {applicationNumber}
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            <div className="flex gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4">
-              <button
-                type="button"
-                onClick={() => setShowApproveModal(false)}
-                disabled={isApproving}
-                className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                onClick={confirmApprove}
-                disabled={isApproving}
-                className="flex-1 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isApproving ? "Approving..." : "Yes, Approve"}
-              </button>
-            </div>
-          </div>
+          {urnGenerateError && (
+            <p className="mt-3 text-sm text-red-600">{urnGenerateError}</p>
+          )}
         </div>
-      )}
+      </CommonModal>
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -841,7 +897,7 @@ export default function SPApplicationDetailsPage() {
         <h2 className="text-base font-semibold">Application Actions</h2>
 
         <div className="mt-5 flex flex-wrap gap-3">
-          {userRole === "LICENSING_EXECUTIVE" && (
+          {SSO_LICENSING_ROLES.includes(userRole) && (
             <>
               <button
                 type="button"
@@ -866,7 +922,7 @@ export default function SPApplicationDetailsPage() {
             </>
           )}
 
-          {["SALES_SUPPORT_OFFICER", "REGIONAL_MANAGER"].includes(userRole) &&
+          {SSO_EDITOR_ROLES.includes(userRole) &&
             applicationStatus === "DISCREPANCY" && (
               <button
                 type="button"
@@ -878,6 +934,23 @@ export default function SPApplicationDetailsPage() {
                 className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
               >
                 Edit SP Form
+              </button>
+            )}
+
+          {SSO_URN_BATCH_ID_ROLES.includes(userRole) &&
+            applicationStatus === "DISCREPANCY" && (
+              <button
+                type="button"
+                onClick={()=>setShowUrnModal(true)}
+                disabled={
+                  isGeneratingUrn ||
+                  !["SUBMITTED", "URN_GENERATED", "DISCREPANCY"].includes(
+                    applicationStatus,
+                  )
+                }
+                className="rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isGeneratingUrn ? "Loading..." : "Generate URN"}
               </button>
             )}
         </div>

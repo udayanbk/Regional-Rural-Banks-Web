@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Building2, ChevronDown } from "lucide-react";
 import Image from "next/image";
 import LogoutButton from "@/components/auth/LogoutButton";
-import { hasPermission } from "@/lib/permissions";
+import { hasAnyPermission } from "@/lib/permissions";
 import type { AuthUser, PortalType } from "@/types/auth";
 import type { NavigationItem } from "@/config/navigation";
 import { appUrl } from "@/lib/app-url";
@@ -18,9 +18,15 @@ export default function PortalSidebar({
   user,
   navigation,
 }: PortalSidebarProps) {
-  const visibleItems = navigation.filter(
-    (item) => !item.permission || hasPermission(user, item.permission),
-  );
+  const visibleItems = navigation.filter((item) => {
+    if (!item.permission) return true;
+
+    const permissions = Array.isArray(item.permission)
+      ? item.permission
+      : [item.permission];
+
+    return hasAnyPermission(user, permissions);
+  });
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-border bg-card">
