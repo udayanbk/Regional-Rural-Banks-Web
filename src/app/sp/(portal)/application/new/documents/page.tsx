@@ -346,7 +346,7 @@ export default function DocumentUploadPage() {
               key={config.key}
               config={config}
               index={index}
-              uploaded={Boolean(uploadedDocuments[config.key])}
+              uploaded={Boolean(uploadedDocuments[config.key]?.uploaded)}
               selectedFile={selectedFiles[config.key]}
               error={errors[config.key]}
               isUploading={Boolean(uploading[config.key])}

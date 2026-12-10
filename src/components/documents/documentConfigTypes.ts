@@ -33,6 +33,7 @@ export type UploadedDocument = {
   actualFileName?: string | null;
   mimeType?: string | null;
   createdAt?: string | null;
+  uploaded?: boolean;
 } | null;
 
 export type DocumentStatus = {

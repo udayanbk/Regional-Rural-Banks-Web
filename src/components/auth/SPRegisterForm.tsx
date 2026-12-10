@@ -10,7 +10,7 @@ type PortalType = "SP" | "SSO";
 type UserType =
   | "SP_EMPLOYEE"
   | "LICENSING_USER"
-  | "SALES_SUPPORT_OFFICER"
+  | "SALES_OPERATIONS_EXECUTIVE"
   | "REGIONAL_MANAGER";
 
 type FormValues = {
@@ -74,7 +74,7 @@ const userTypeOptions = {
   SP: [{ value: "SP_EMPLOYEE", label: "SP Employee" }],
   SSO: [
     { value: "LICENSING_USER", label: "Licensing User" },
-    { value: "SALES_SUPPORT_OFFICER", label: "Sales Support Officer" },
+    { value: "SALES_OPERATIONS_EXECUTIVE", label: "Sales Support Officer" },
     { value: "REGIONAL_MANAGER", label: "Regional Manager" },
   ],
 };

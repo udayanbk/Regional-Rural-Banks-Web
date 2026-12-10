@@ -12,7 +12,7 @@ export default async function SSOLayout({
   const session = await requireAuth("SSO");
 
   const navigation =
-    session.user.role === "SALES_SUPPORT_OFFICER"
+    session.user.role === "SALES_OPERATIONS_EXECUTIVE"
       ? ssoNavigation
       : ssoNavigation.filter(
           (item) => item.href !== "/sso/registrations",
