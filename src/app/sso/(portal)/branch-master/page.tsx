@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
 import {
   Search,
   Upload,
@@ -20,91 +20,26 @@ type Branch = {
   branchCode: string;
   branchName: string;
   bankName: string;
-  network: string;
-  zone: string;
-  region: string;
-  sbiGiBranch: string;
-  circle: string;
+  network: string | null;
+  zone: string | null;
+  region: string | null;
+  circle: string | null;
+  sbigBranchId: number | null;
   isActive: boolean;
 };
 
-const sampleData: Branch[] = [
-  {
-    id: 1,
-    branchCode: "1234",
-    branchName: "Mumbai Main Branch",
-    bankName: "Maharashtra Gramin Bank",
-    network: "Mumbai Network",
-    zone: "West Zone",
-    region: "Mumbai Region",
-    sbiGiBranch: "Mumbai GI",
-    circle: "Maharashtra Circle",
-    isActive: true,
-  },
-  {
-    id: 2,
-    branchCode: "1235",
-    branchName: "Pune Main Branch",
-    bankName: "Maharashtra Gramin Bank",
-    network: "Pune Network",
-    zone: "West Zone",
-    region: "Pune Region",
-    sbiGiBranch: "Pune GI",
-    circle: "Maharashtra Circle",
-    isActive: true,
-  },
-  {
-    id: 3,
-    branchCode: "2341",
-    branchName: "Nagpur Branch",
-    bankName: "Vidharbha Konkan Gramin Bank",
-    network: "Nagpur Network",
-    zone: "Central Zone",
-    region: "Nagpur Region",
-    sbiGiBranch: "Nagpur GI",
-    circle: "Vidharbha Circle",
-    isActive: true,
-  },
-  {
-    id: 4,
-    branchCode: "1236",
-    branchName: "Nashik Branch",
-    bankName: "Maharashtra Gramin Bank",
-    network: "Nashik Network",
-    zone: "North Zone",
-    region: "Nashik Region",
-    sbiGiBranch: "Nashik GI",
-    circle: "Maharashtra Circle",
-    isActive: false,
-  },
-  {
-    id: 5,
-    branchCode: "2342",
-    branchName: "Amravati Branch",
-    bankName: "Vidharbha Konkan Gramin Bank",
-    network: "Amravati Network",
-    zone: "Central Zone",
-    region: "Amravati Region",
-    sbiGiBranch: "Amravati GI",
-    circle: "Vidharbha Circle",
-    isActive: true,
-  },
-  {
-    id: 6,
-    branchCode: "1237",
-    branchName: "Thane Branch",
-    bankName: "Maharashtra Gramin Bank",
-    network: "Thane Network",
-    zone: "West Zone",
-    region: "Thane Region",
-    sbiGiBranch: "Thane GI",
-    circle: "Maharashtra Circle",
-    isActive: true,
-  },
-];
+type BranchStatistics = {
+  totalBranches: number;
+  totalBanks: number;
+  totalNetworks: number;
+  totalZones: number;
+  activeBranches: number;
+  inactiveBranches: number;
+};
 
 const statistics = [
   {
+    key: "totalBranches",
     label: "Total Branches",
     description: "Registered branches",
     icon: GitBranch,
@@ -112,6 +47,7 @@ const statistics = [
     bg: "bg-blue-50",
   },
   {
+    key: "totalBanks",
     label: "RRB Banks",
     description: "Registered banks",
     icon: Landmark,
@@ -119,6 +55,7 @@ const statistics = [
     bg: "bg-violet-50",
   },
   {
+    key: "totalNetworks",
     label: "Networks",
     description: "Available networks",
     icon: Network,
@@ -126,6 +63,7 @@ const statistics = [
     bg: "bg-indigo-50",
   },
   {
+    key: "totalZones",
     label: "Zones",
     description: "Total zones",
     icon: MapPin,
@@ -133,6 +71,7 @@ const statistics = [
     bg: "bg-emerald-50",
   },
   {
+    key: "activeBranches",
     label: "Active Branches",
     description: "Currently active",
     icon: UserCheck,
@@ -140,15 +79,30 @@ const statistics = [
     bg: "bg-green-50",
   },
   {
+    key: "inactiveBranches",
     label: "Inactive Branches",
     description: "Currently inactive",
     icon: UserX,
     color: "text-rose-600",
     bg: "bg-rose-50",
   },
-];
+] satisfies {
+  key: keyof BranchStatistics;
+  label: string;
+  description: string;
+  icon: React.ElementType;
+  color: string;
+  bg: string;
+}[];
 
 export default function BranchMasterPage() {
+  const [branchStats, setBranchStats] = useState<BranchStatistics | null>(null);
+
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [isLoadingStats, setIsLoadingStats] = useState(true);
+  const [isSearching, setIsSearching] = useState(false);
+  const [statsError, setStatsError] = useState("");
+
   const [search, setSearch] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState("");
@@ -157,19 +111,90 @@ export default function BranchMasterPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const filteredBranches = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  useEffect(() => {
+    const controller = new AbortController();
 
-    if (!query) return [];
+    const fetchStatistics = async () => {
+      try {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/branch-master/statistics`,
+          {
+            credentials: "include",
+            signal: controller.signal,
+          },
+        );
 
-    return sampleData
-      .filter(
-        (branch) =>
-          branch.branchName.toLowerCase().includes(query) ||
-          branch.branchCode.toLowerCase().includes(query) ||
-          branch.bankName.toLowerCase().includes(query),
-      )
-      .slice(0, 5);
+        if (!response.ok) {
+          throw new Error("Failed to load branch statistics.");
+        }
+
+        const result: BranchStatistics = await response.json();
+        setBranchStats(result);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setStatsError(
+            error instanceof Error
+              ? error.message
+              : "Failed to load statistics.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingStats(false);
+        }
+      }
+    };
+
+    fetchStatistics();
+
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const query = search.trim();
+
+    if (!query) {
+      setBranches([]);
+      setIsSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+      setIsSearching(true);
+
+      try {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/branch-master/search?q=${encodeURIComponent(query)}`,
+          {
+            credentials: "include",
+            signal: controller.signal,
+          },
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to search branches.");
+        }
+
+        const result: Branch[] = await response.json();
+        setBranches(result);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setBranches([]);
+          console.error("Branch search failed:", error);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsSearching(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [search]);
 
   const handleFileChange = (file?: File) => {
@@ -281,7 +306,6 @@ export default function BranchMasterPage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {statistics.map((stat) => {
             const Icon = stat.icon;
-
             return (
               <div
                 key={stat.label}
@@ -292,7 +316,11 @@ export default function BranchMasterPage() {
                     <p className="text-sm font-medium text-gray-500">
                       {stat.label}
                     </p>
-                    <p className="mt-2 text-2xl font-bold text-gray-900">—</p>
+                    <p className="mt-2 text-2xl font-bold text-gray-900">
+                      {isLoadingStats
+                        ? "..."
+                        : (branchStats?.[stat.key] ?? "—")}
+                    </p>
                   </div>
 
                   <div className={`rounded-lg p-2 ${stat.bg}`}>
@@ -305,7 +333,10 @@ export default function BranchMasterPage() {
             );
           })}
         </div>
-
+        {/* Statistics API error */}
+        {statsError && (
+          <p className="mt-3 text-sm text-red-600">{statsError}</p>
+        )}
         {/* Excel Upload */}
         <div className="flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex items-center gap-2">
@@ -429,7 +460,11 @@ export default function BranchMasterPage() {
         </div>
 
         <div className="mt-4">
-          {!search.trim() ? (
+          {isSearching ? (
+            <p className="py-8 text-center text-sm text-gray-500">
+              Searching branches...
+            </p>
+          ) : !search.trim() ? (
             <div className="flex min-h-48 flex-col items-center justify-center rounded-lg bg-gray-50 px-4 py-8 text-center">
               <div className="rounded-full bg-white p-4 shadow-sm">
                 <Search className="h-7 w-7 text-gray-400" />
@@ -444,7 +479,7 @@ export default function BranchMasterPage() {
                 branch details. No branch records are displayed by default.
               </p>
             </div>
-          ) : filteredBranches.length === 0 ? (
+          ) : branches.length === 0 ? (
             <div className="flex min-h-40 flex-col items-center justify-center rounded-lg bg-gray-50 px-4 py-8 text-center">
               <GitBranch className="h-8 w-8 text-gray-300" />
 
@@ -464,12 +499,12 @@ export default function BranchMasterPage() {
                 </p>
 
                 <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-                  {filteredBranches.length} of maximum 5
+                  {branches.length} of maximum 5
                 </span>
               </div>
 
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-                {filteredBranches.map((branch) => (
+                {branches.map((branch) => (
                   <div
                     key={branch.id}
                     className="rounded-xl border border-gray-200 bg-white p-4 transition hover:border-blue-200 hover:shadow-sm"
@@ -524,7 +559,7 @@ export default function BranchMasterPage() {
                       <div className="flex items-center gap-2 text-sm text-gray-600">
                         <CircleDot className="h-4 w-4 shrink-0 text-gray-400" />
                         <span className="truncate">
-                          {branch.sbiGiBranch || "—"}
+                          {branch.sbigBranchId || "—"}
                         </span>
                       </div>
 
