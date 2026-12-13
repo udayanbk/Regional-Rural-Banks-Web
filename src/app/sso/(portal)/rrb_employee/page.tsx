@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Search,
   Upload,
@@ -19,128 +19,84 @@ import {
 
 type SPEmployee = {
   id: number;
-  employeeName: string;
-  mobileNo: string;
+  employeeId: string | null;
+  employeeName: string | null;
+  mobileNo: string | null;
   email: string;
   bankName: string;
-  branchCode: string;
-  branchName: string;
+  branchCode: string | null;
+  branchName: string | null;
   isActive: boolean;
+  spStatus: number;
+  spStatusLabel: string;
 };
 
-const sampleData: SPEmployee[] = [
-  {
-    id: 1,
-    employeeName: "Rahul Sharma",
-    mobileNo: "9876543210",
-    email: "rahul.sharma@bank.com",
-    bankName: "Maharashtra Gramin Bank",
-    branchCode: "MGB001",
-    branchName: "Mumbai Main Branch",
-    isActive: true,
-  },
-  {
-    id: 2,
-    employeeName: "Amit Patil",
-    mobileNo: "9876543211",
-    email: "amit.patil@bank.com",
-    bankName: "Maharashtra Gramin Bank",
-    branchCode: "MGB002",
-    branchName: "Pune Branch",
-    isActive: true,
-  },
-  {
-    id: 3,
-    employeeName: "Priya Deshmukh",
-    mobileNo: "9876543212",
-    email: "priya.d@bank.com",
-    bankName: "Vidharbha Konkan Gramin Bank",
-    branchCode: "VKGB001",
-    branchName: "Nagpur Branch",
-    isActive: false,
-  },
-  {
-    id: 4,
-    employeeName: "Suresh Kumar",
-    mobileNo: "9876543213",
-    email: "suresh.k@bank.com",
-    bankName: "Maharashtra Gramin Bank",
-    branchCode: "MGB003",
-    branchName: "Nashik Branch",
-    isActive: true,
-  },
-  {
-    id: 5,
-    employeeName: "Neha Joshi",
-    mobileNo: "9876543214",
-    email: "neha.j@bank.com",
-    bankName: "Vidharbha Konkan Gramin Bank",
-    branchCode: "VKGB002",
-    branchName: "Amravati Branch",
-    isActive: true,
-  },
-  {
-    id: 6,
-    employeeName: "Vijay More",
-    mobileNo: "9876543215",
-    email: "vijay.more@bank.com",
-    bankName: "Maharashtra Gramin Bank",
-    branchCode: "MGB004",
-    branchName: "Thane Branch",
-    isActive: true,
-  },
-];
+type SPStatistics = {
+  totalSPs: number;
+  activeSPs: number;
+  transferredSPs: number;
+  retiredSPs: number;
+  inactiveSPs: number;
+  resignedSPs: number;
+};
 
 const statistics = [
   {
     label: "Total SPs",
-    value: "—",
+    key: "totalSPs",
     description: "Registered employees",
     icon: Users,
     color: "text-blue-600",
     bg: "bg-blue-50",
   },
   {
-    label: "RRB Banks",
-    value: "—",
-    description: "Registered banks",
-    icon: Landmark,
-    color: "text-violet-600",
-    bg: "bg-violet-50",
-  },
-  {
-    label: "Total Branches",
-    value: "—",
-    description: "Across all banks",
-    icon: GitBranch,
-    color: "text-indigo-600",
-    bg: "bg-indigo-50",
-  },
-  {
     label: "Active SPs",
-    value: "—",
+    key: "activeSPs",
     description: "Currently active",
     icon: UserCheck,
     color: "text-emerald-600",
     bg: "bg-emerald-50",
   },
   {
-    label: "Inactive SPs",
-    value: "—",
-    description: "Currently inactive",
+    label: "Transferred",
+    key: "transferredSPs",
+    description: "Transferred employees",
+    icon: Users,
+    color: "text-blue-600",
+    bg: "bg-blue-50",
+  },
+  {
+    label: "Retired",
+    key: "retiredSPs",
+    description: "Retired employees",
+    icon: UserX,
+    color: "text-orange-600",
+    bg: "bg-orange-50",
+  },
+  {
+    label: "Inactive",
+    key: "inactiveSPs",
+    description: "Inactive employees",
     icon: UserX,
     color: "text-rose-600",
     bg: "bg-rose-50",
   },
   {
-    label: "Pending",
-    value: "—",
-    description: "Awaiting activation",
+    label: "Resigned",
+    key: "resignedSPs",
+    description: "Resigned employees",
     icon: Clock,
     color: "text-amber-600",
     bg: "bg-amber-50",
   },
-];
+] satisfies {
+  label: string;
+  key: keyof SPStatistics;
+  description: string;
+  icon: typeof Users;
+  color: string;
+  bg: string;
+}[];
 
 export default function SPMasterPage() {
   const [search, setSearch] = useState("");
@@ -150,18 +106,90 @@ export default function SPMasterPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState("");
 
-  const filteredEmployees = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  const [branchStats, setBranchStats] = useState<SPStatistics | null>(null);
+  const [employees, setEmployees] = useState<SPEmployee[]>([]);
+  const [isLoadingStats, setIsLoadingStats] = useState(true);
+  const [isSearching, setIsSearching] = useState(false);
+  const [statsError, setStatsError] = useState("");
+  const [searchError, setSearchError] = useState("");
 
-    if (!query) return [];
+  const fetchStatistics = useCallback(async () => {
+    try {
+      setIsLoadingStats(true);
+      setStatsError("");
 
-    return sampleData
-      .filter(
-        (employee) =>
-          employee.employeeName.toLowerCase().includes(query) ||
-          employee.mobileNo.includes(query),
-      )
-      .slice(0, 5);
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/rrb-users/statistics`,
+        { credentials: "include" },
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch SP statistics.");
+      }
+
+      const data: SPStatistics = await response.json();
+      setBranchStats(data);
+    } catch (error) {
+      setStatsError(
+        error instanceof Error ? error.message : "Unable to fetch statistics.",
+      );
+    } finally {
+      setIsLoadingStats(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchStatistics();
+  }, [fetchStatistics]);
+
+  // Employee search with 300ms debounce
+  useEffect(() => {
+    const query = search.trim();
+
+    if (!query) {
+      setEmployees([]);
+      setSearchError("");
+      setIsSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+      try {
+        setIsSearching(true);
+        setSearchError("");
+
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/rrb-users/search?q=${encodeURIComponent(query)}`,
+          {
+            credentials: "include",
+            signal: controller.signal,
+          },
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to search employees.");
+        }
+
+        const data: SPEmployee[] = await response.json();
+        setEmployees(data);
+      } catch (error) {
+        if (error instanceof Error && error.name !== "AbortError") {
+          setSearchError(error.message);
+          setEmployees([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsSearching(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [search]);
 
   const handleFileChange = (file?: File) => {
@@ -202,7 +230,7 @@ export default function SPMasterPage() {
       formData.append("file", selectedFile);
 
       const response = await fetch(
-       `${process.env.NEXT_PUBLIC_API_URL}/rrb-users/upload/users`,
+        `${process.env.NEXT_PUBLIC_API_URL}/rrb-users/upload/users`,
         {
           method: "POST",
           credentials: "include",
@@ -216,6 +244,7 @@ export default function SPMasterPage() {
       }
 
       setUploadMessage(result.message || "File uploaded successfully.");
+      await fetchStatistics();
       setSelectedFile(null);
 
       if (fileInputRef.current) {
@@ -252,7 +281,7 @@ export default function SPMasterPage() {
       {/* Page heading */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-          SP Master
+          RRB Employee Master
         </h1>
         <p className="mt-1 text-sm text-gray-500">
           View employee statistics, search SP details and manage master data.
@@ -277,7 +306,9 @@ export default function SPMasterPage() {
                       {stat.label}
                     </p>
                     <p className="mt-2 text-2xl font-bold text-gray-900">
-                      {stat.value}
+                      {isLoadingStats
+                        ? "..."
+                        : (branchStats?.[stat.key] ?? "—")}
                     </p>
                   </div>
 
@@ -291,6 +322,11 @@ export default function SPMasterPage() {
             );
           })}
         </div>
+        {statsError && (
+          <p className="col-span-full mt-2 text-sm text-red-600">
+            {statsError}
+          </p>
+        )}
 
         {/* Excel Upload - 20% */}
         <div className="flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -299,7 +335,7 @@ export default function SPMasterPage() {
               <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
             </div>
             <div>
-              <h2 className="font-semibold text-gray-900">SP Master Upload</h2>
+              <h2 className="font-semibold text-gray-900">RRB SP Master Upload</h2>
               <p className="text-xs text-gray-500">Excel file</p>
             </div>
           </div>
@@ -359,7 +395,7 @@ export default function SPMasterPage() {
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Upload className="h-4 w-4" />
-              {isUploading ? "Uploading..." : "Upload SP Master"}
+              {isUploading ? "Uploading..." : "Upload RRB SP Master"}
             </button>
           )}
 
@@ -420,7 +456,15 @@ export default function SPMasterPage() {
                 employee details. No employee records are displayed by default.
               </p>
             </div>
-          ) : filteredEmployees.length === 0 ? (
+          ) : isSearching ? (
+            <div className="py-8 text-center text-sm text-gray-500">
+              Searching employees...
+            </div>
+          ) : searchError ? (
+            <div className="py-8 text-center text-sm text-red-600">
+              {searchError}
+            </div>
+          ) : employees.length === 0 ? (
             <div className="flex min-h-40 flex-col items-center justify-center rounded-lg bg-gray-50 px-4 py-8 text-center">
               <Users className="h-8 w-8 text-gray-300" />
               <p className="mt-3 text-sm font-medium text-gray-700">
@@ -437,12 +481,12 @@ export default function SPMasterPage() {
                   Search results
                 </p>
                 <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-                  {filteredEmployees.length} of maximum 5
+                  {employees.length} of maximum 5
                 </span>
               </div>
 
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-                {filteredEmployees.map((employee) => (
+                {employees.map((employee) => (
                   <div
                     key={employee.id}
                     className="rounded-xl border border-gray-200 bg-white p-4 transition hover:border-blue-200 hover:shadow-sm"
@@ -450,39 +494,53 @@ export default function SPMasterPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">
-                          {employee.employeeName
-                            .split(" ")
-                            .map((part) => part[0])
-                            .slice(0, 2)
-                            .join("")
-                            .toUpperCase()}
+                          {employee?.employeeName
+                            ?.split(" ")
+                            ?.map((part) => part[0])
+                            ?.slice(0, 2)
+                            ?.join("")
+                            ?.toUpperCase()}
                         </div>
 
                         <div className="min-w-0">
                           <h3 className="truncate font-semibold text-gray-900">
-                            {employee.employeeName}
+                            {employee.employeeName || "Name not available"}
                           </h3>
                           <p className="text-xs text-gray-500">
                             SP ID: {employee.id}
+                          </p>
+                          <p className="mt-1 text-xs text-gray-500">
+                            Portal Access:{" "}
+                            {employee.isActive ? "Enabled" : "Disabled"}
                           </p>
                         </div>
                       </div>
 
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${
-                          employee.isActive
+                          employee.spStatus === 1
                             ? "bg-emerald-50 text-emerald-700"
-                            : "bg-red-50 text-red-700"
+                            : employee.spStatus === 2
+                              ? "bg-blue-50 text-blue-700"
+                              : employee.spStatus === 3
+                                ? "bg-orange-50 text-orange-700"
+                                : employee.spStatus === 4
+                                  ? "bg-rose-50 text-rose-700"
+                                  : employee.spStatus === 5
+                                    ? "bg-amber-50 text-amber-700"
+                                    : "bg-gray-100 text-gray-600"
                         }`}
                       >
-                        {employee.isActive ? "Active" : "Inactive"}
+                        {employee.spStatusLabel}
                       </span>
                     </div>
 
                     <div className="mt-4 space-y-3 border-t border-gray-100 pt-3">
                       <div className="flex items-center gap-2 text-sm text-gray-600">
                         <Phone className="h-4 w-4 shrink-0 text-gray-400" />
-                        <span>{employee.mobileNo}</span>
+                        <span>
+                          {employee.mobileNo || "Mobile not available"}
+                        </span>
                       </div>
 
                       <div className="flex min-w-0 items-center gap-2 text-sm text-gray-600">
@@ -498,7 +556,10 @@ export default function SPMasterPage() {
                       <div className="flex items-start gap-2 text-sm text-gray-600">
                         <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
                         <span>
-                          {employee.branchName} ({employee.branchCode})
+                          {employee.branchName || "Branch not assigned"}
+                          {employee.branchCode
+                            ? ` (${employee.branchCode})`
+                            : ""}
                         </span>
                       </div>
                     </div>

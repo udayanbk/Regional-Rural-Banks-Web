@@ -7,6 +7,7 @@ import {
   AlertCircle,
   GraduationCap,
   Upload,
+  FileSpreadsheet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -101,5 +102,11 @@ export const ssoNavigation: NavigationItem[] = [
     href: "/sso/sbig-employees",
     icon: Users,
     permission: "sbig-sso",
-  }
+  },
+  {
+  label: "SSO Data & Reports",
+  href: "/sso/data-reports",
+  icon: FileSpreadsheet,
+  // permission: "sso-data-reports",
+},
 ];

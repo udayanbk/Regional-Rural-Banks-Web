@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SidebarNavLink from "./SidebarNavLink";
 import { Building2, ChevronDown } from "lucide-react";
 import Image from "next/image";
 import LogoutButton from "@/components/auth/LogoutButton";
@@ -31,20 +32,35 @@ export default function PortalSidebar({
   return (
     <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-border bg-card">
       {/* Branding */}
-      <div className="flex h-40 shrink-0 items-center gap-3 border-b border-border px-6">
-        <div className="relative h-32 w-32 shrink-0">
+
+      {/* Branding */}
+      <div className="flex h-55 shrink-0 flex-col items-center justify-center gap-2 border-b border-border px-3">
+        {/* Both logos */}
+        <div className="flex flex-col w-full items-center justify-center gap-1">
           <Image
             src={appUrl("/images/rrb_bank.jpg")}
             alt="Regional Rural Banks Logo"
             priority
-            width={84}
-            height={84}
-            className="h-auto w-[84px] object-contain"
+            width={96}
+            height={96}
+            className="h-[96px] w-[96px] object-contain"
+          />
+
+          <Image
+            src={appUrl("/images/sbig-logo.png")}
+            alt="SBI General Insurance Logo"
+            priority
+            width={200}
+            height={66}
+            className="h-auto w-[200px] object-contain"
           />
         </div>
 
-        <div>
-          <p className="font-semibold text-foreground">Regional Rural Banks</p>
+        {/* Portal name */}
+        <div className="text-center">
+          {/* <p className="text-sm font-bold text-foreground">
+            Regional Rural Banks
+          </p> */}
           <p className="text-xs text-muted">
             {portal === "SP" ? "SP Portal" : "SSO Portal"}
           </p>
@@ -56,13 +72,15 @@ export default function PortalSidebar({
         {visibleItems.map((item) => {
           const Icon = item.icon;
 
+          const hasChildren = Boolean(item.children?.length);
+
           return (
             <div key={item.href}>
-              {item.children?.length ? (
-                <details open className="group">
-                  <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-4 py-3 text-sm text-muted transition hover:bg-secondary hover:text-primary">
+              {hasChildren ? (
+                <details className="group">
+                  <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-4 py-3 text-sm text-muted transition hover:bg-blue-50 hover:text-blue-700">
                     <span className="flex items-center gap-3">
-                      <Icon size={19} />
+                      <Icon size={19} className="text-slate-500" />
                       {item.label}
                     </span>
 
@@ -73,30 +91,23 @@ export default function PortalSidebar({
                   </summary>
 
                   <div className="ml-6 mt-1 space-y-1 border-l border-border pl-3">
-                    {item.children.map((child) => {
-                      const ChildIcon = child.icon;
-
-                      return (
-                        <Link
-                          key={child.href}
-                          href={child.href}
-                          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted transition hover:bg-secondary hover:text-primary"
-                        >
-                          <ChildIcon size={16} />
-                          {child.label}
-                        </Link>
-                      );
-                    })}
+                    {item?.children?.map((child) => (
+                      <SidebarNavLink
+                        key={child.href}
+                        href={child.href}
+                        label={child.label}
+                        icon={<child.icon size={16} />}
+                        child
+                      />
+                    ))}
                   </div>
                 </details>
               ) : (
-                <Link
+                <SidebarNavLink
                   href={item.href}
-                  className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm text-muted transition hover:bg-secondary hover:text-primary"
-                >
-                  <Icon size={19} />
-                  {item.label}
-                </Link>
+                  label={item.label}
+                  icon={<Icon size={19} />}
+                />
               )}
             </div>
           );
