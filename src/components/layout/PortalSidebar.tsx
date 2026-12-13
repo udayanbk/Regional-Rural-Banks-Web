@@ -58,10 +58,7 @@ export default function PortalSidebar({
 
         {/* Portal name */}
         <div className="text-center">
-          {/* <p className="text-sm font-bold text-foreground">
-            Regional Rural Banks
-          </p> */}
-          <p className="text-xs text-muted">
+          <p className="text-lg text-blue-800">
             {portal === "SP" ? "SP Portal" : "SSO Portal"}
           </p>
         </div>

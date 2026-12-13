@@ -4,6 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, UserPlus } from "lucide-react";
 import { isAtLeast18 } from "@/lib/helpers";
+import Image from "next/image";
+import { appUrl } from "@/lib/app-url";
 
 type PortalType = "SP" | "SSO";
 
@@ -309,15 +311,43 @@ export default function SPRegisterForm() {
   return (
     <div className="w-full rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
       {/* Header */}
-      <div className="mb-7">
-        <h1 className="text-2xl font-semibold text-primary">
-          Employee Registration
-        </h1>
 
-        <p className="mt-2 text-sm text-muted">
-          Enter your official employee details to request access.
-        </p>
-      </div>
+      
+<div className="mb-7 flex w-full items-center justify-between gap-6">
+  {/* lrft: Registration heading */}
+  <div className="flex-1 text-left">
+    <h1 className="text-2xl font-semibold text-primary">
+      Employee Registration
+    </h1>
+
+    <p className="mt-2 text-sm text-muted">
+      Enter your official employee details to request access.
+    </p>
+  </div>
+  {/* right: Both logos */}
+  <div className="flex shrink-0 flex-col items-center justify-center gap-1">
+    <Image
+      src={appUrl("/images/rrb_bank.jpg")}
+      alt="Regional Rural Banks Logo"
+      priority
+      width={96}
+      height={96}
+      className="h-[96px] w-[96px] object-contain"
+    />
+
+    <Image
+      src={appUrl("/images/sbig-logo.png")}
+      alt="SBI General Insurance Logo"
+      priority
+      width={200}
+      height={66}
+      className="h-auto w-[200px] object-contain"
+    />
+  </div>
+
+  
+</div>
+
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
