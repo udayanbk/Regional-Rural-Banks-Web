@@ -27,6 +27,7 @@ interface CommonModalProps {
   closeDisabled?: boolean;
   showCloseButton?: boolean;
   buttons?: ModalButton[];
+  contentClassName?: string;
 }
 
 const buttonStyles = {
@@ -49,6 +50,7 @@ export default function CommonModal({
   closeDisabled = false,
   showCloseButton = false,
   buttons,
+  contentClassName = "",
 }: CommonModalProps) {
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
@@ -160,8 +162,7 @@ export default function CommonModal({
           </div>
         )}
 
-        <div className="px-6 pb-3">{children}</div>
-
+        <div className={`px-6 pb-3 ${contentClassName}`}>{children}</div>
         {buttons && buttons.length > 0 && (
           <div className="flex gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4">
             {buttons

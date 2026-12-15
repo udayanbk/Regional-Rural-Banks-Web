@@ -11,6 +11,7 @@ import {
   AlertCircle,
   X,
   ShieldCheck,
+  GraduationCap,
 } from "lucide-react";
 import {
   SSO_EDITOR_ROLES,
@@ -76,6 +77,14 @@ const documentOrder: DocumentKey[] = [
   "other_doc",
 ];
 
+type TrainingDetails = {
+  trainingHrsSelected: number | null;
+  trainingHrsCompleted: number | null;
+  trainingComplete: boolean | null;
+  trainingPayment: boolean | null;
+  trainingStatus: string | null;
+};
+
 export default function SPApplicationDetailsPage() {
   const [toast, setToast] = useState<{
     type: "success" | "error";
@@ -112,6 +121,18 @@ export default function SPApplicationDetailsPage() {
   const [isGeneratingUrn, setIsGeneratingUrn] = useState(false);
   const [discrepancyError, setDiscrepancyError] = useState("");
   const [urnGenerateError, setUrnGenerateError] = useState("");
+  const [showTrainingModal, setShowTrainingModal] = useState(false);
+  const [trainingStatusLoading, setTrainingStatusLoading] = useState(false);
+  const [trainingData, setTrainingData] = useState<TrainingDetails>();
+  const [isTrainingUpdating, setIsTrainingUpdating] = useState(false);
+
+
+  const [trainingForm, setTrainingForm] = useState({
+    trainingPayment: false,
+    trainingHrsSelected: 0,
+    trainingHrsCompleted: 0,
+    trainingStatus: "NOT_STARTED",
+  });
 
   const showToast = (type: "success" | "error", message: string) => {
     setToast({ type, message });
@@ -158,7 +179,7 @@ export default function SPApplicationDetailsPage() {
         string,
         DocumentMetadata
       >;
-
+      setTrainingData(result?.data?.training);
       const items: DocumentItem[] = documentOrder.map((key) => {
         const metadata = documentData[key];
 
@@ -685,8 +706,7 @@ export default function SPApplicationDetailsPage() {
         throw new Error(
           result.message || "Unable to load discrepancy reasons.",
         );
-      }
-      else {
+      } else {
         setUrnGenerateError("");
         await loadDocuments();
         setShowUrnModal(false);
@@ -699,6 +719,53 @@ export default function SPApplicationDetailsPage() {
       setIsGeneratingUrn(false);
     }
   };
+
+const handleUpdateTrainingStatus = async () => {
+  if (isTrainingUpdating) return;
+
+  setIsTrainingUpdating(true);
+
+  try {
+    const payload = {
+      applicationId: parseInt(applicationId),
+      trainingPayment: trainingForm.trainingPayment,
+      trainingHrsCompleted: trainingForm.trainingHrsCompleted,
+      trainingStatus: trainingForm.trainingStatus,
+    };
+
+    const response = await fetch(
+      `${API_BASE_URL}/sp-applications/sso/update-sp-training`,
+      {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      },
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "Unable to update training.");
+    }
+
+    setShowTrainingModal(false);
+
+    showToast("success", "Training data updated.");
+  } catch (error) {
+    console.error("Training update error:", error);
+
+    showToast(
+      "error",
+      error instanceof Error ? error.message : "Unable to update training.",
+    );
+  } finally {
+    setIsTrainingUpdating(false);
+  }
+};
 
   return (
     <div className="space-y-6">
@@ -833,6 +900,102 @@ export default function SPApplicationDetailsPage() {
           </span>
         </p>
       </CommonModal>
+      <CommonModal
+        open={showTrainingModal}
+        onClose={() => setShowTrainingModal(false)}
+        title="Update Training Status"
+        description="Update the training payment and completion details for this application."
+        icon={<GraduationCap size={30} />}
+        closeDisabled={trainingStatusLoading}
+        buttons={[
+          {
+            label: "Cancel",
+            variant: "secondary",
+            onClick: () => setShowTrainingModal(false),
+            disabled: trainingStatusLoading,
+          },
+          {
+            label: "Update Training",
+            variant: "primary",
+            onClick: handleUpdateTrainingStatus,
+            loading: trainingStatusLoading,
+            loadingText: "Updating...",
+            disabled: trainingStatusLoading,
+          },
+        ]}
+      >
+        <div className="mt-4 space-y-4">
+          <div>
+            <label className="mb-1 block text-sm font-medium">
+              Training Payment Done
+            </label>
+            <select
+              value={trainingForm.trainingPayment ? "1" : "0"}
+              onChange={(e) =>
+                setTrainingForm((prev) => ({
+                  ...prev,
+                  trainingPayment: e.target.value === "1",
+                }))
+              }
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+            >
+              <option value="0">No</option>
+              <option value="1">Yes</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium">
+              Training Hours Selected
+            </label>
+            <input
+              type="number"
+              value={trainingForm.trainingHrsSelected}
+              readOnly
+              className="w-full rounded-md border border-border bg-gray-100 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium">
+              Training Hours Completed
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={trainingForm.trainingHrsSelected}
+              value={trainingForm.trainingHrsCompleted}
+              onChange={(e) =>
+                setTrainingForm((prev) => ({
+                  ...prev,
+                  trainingHrsCompleted: Number(e.target.value),
+                }))
+              }
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium">
+              Training Status
+            </label>
+            <select
+              value={trainingForm.trainingStatus}
+              onChange={(e) =>
+                setTrainingForm((prev) => ({
+                  ...prev,
+                  trainingStatus: e.target.value,
+                }))
+              }
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+            >
+              <option value="NOT_STARTED">Not Started</option>
+              <option value="IN_PROGRESS">In Progress</option>
+              <option value="COMPLETED">Completed</option>
+            </select>
+          </div>
+        </div>
+      </CommonModal>
 
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -936,9 +1099,13 @@ export default function SPApplicationDetailsPage() {
                 type="button"
                 onClick={handleApprove}
                 disabled={isApproving || applicationStatus !== "SUBMITTED"}
-                className="rounded-lg bg-green-600 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg bg-green-600 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-green-700 disabled:cursor-not-allowed"
               >
-                {isApproving ? "Approving..." : "Approve"}
+                {isApproving
+                  ? "Approving..."
+                  : !["SUBMITTED", "DISCREPANCY"].includes(applicationStatus)
+                    ? "Approved"
+                    : "Approve"}
               </button>
 
               <button
@@ -948,9 +1115,13 @@ export default function SPApplicationDetailsPage() {
                   discrepancyLoading ||
                   !["SUBMITTED", "APPROVED"].includes(applicationStatus)
                 }
-                className="inline-flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed"
               >
-                {discrepancyLoading ? "Loading..." : "Raise Discrepancy"}
+                {discrepancyLoading
+                  ? "Loading..."
+                  : ["SUBMITTED"].includes(applicationStatus)
+                    ? "Raise Discrepancy"
+                    : "Discrepancy Raised"}
               </button>
             </>
           )}
@@ -971,32 +1142,50 @@ export default function SPApplicationDetailsPage() {
             )}
 
           {SSO_URN_BATCH_ID_ROLES.includes(userRole) &&
-            applicationStatus === "APPROVED" ? (
-              <button
-                type="button"
-                onClick={() => setShowUrnModal(true)}
-                disabled={
-                  isGeneratingUrn ||
-                  !["SUBMITTED", "URN_GENERATED", "APPROVED"].includes(
-                    applicationStatus,
-                  )
-                }
-                className="rounded-md bg-green-600 px-4 py-2 text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isGeneratingUrn ? "Loading..." : "Generate URN"}
-              </button>
-              
-            )
-            : applicationStatus === "URN_GENERATED" ?
-            (
-              <button
-                type="button"
-                disabled
-                className="rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {"URN Generated"}
-              </button>
-            ): null
+          applicationStatus === "APPROVED" ? (
+            <button
+              type="button"
+              onClick={() => setShowUrnModal(true)}
+              disabled={
+                isGeneratingUrn ||
+                !["SUBMITTED", "URN_GENERATED", "APPROVED"].includes(
+                  applicationStatus,
+                )
+              }
+              className="rounded-md bg-green-600 px-4 py-2 text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isGeneratingUrn ? "Loading..." : "Generate URN"}
+            </button>
+          ) : !["DISCREPANCY", "APPROVED", "SUBMITTED"].includes(
+              applicationStatus,
+            ) ? (
+            <button
+              type="button"
+              disabled
+              className="rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed"
+            >
+              {"URN Generated"}
+            </button>
+          ) : null}
+
+          {
+            <button
+              type="button"
+              onClick={() => {
+                setTrainingForm({
+                  trainingPayment: trainingData?.trainingPayment ?? false,
+                  trainingHrsSelected: trainingData?.trainingHrsSelected ?? 0,
+                  trainingHrsCompleted: trainingData?.trainingHrsCompleted ?? 0,
+                  trainingStatus: trainingData?.trainingStatus ?? "NOT_STARTED",
+                });
+
+                setShowTrainingModal(true);
+              }}
+              disabled={trainingStatusLoading}
+              className="rounded-md bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700  hover:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Update Training Status
+            </button>
           }
         </div>
       </div>

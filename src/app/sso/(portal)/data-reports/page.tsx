@@ -17,6 +17,7 @@ import {
   RefreshCw,
   CalendarDays,
 } from "lucide-react";
+import { appUrl } from "@/lib/app-url";
 
 type UploadItem = {
   key: string;
@@ -32,6 +33,7 @@ type ReportItem = {
   description: string;
   endpoint: string;
   icon: React.ElementType;
+  staticFile?: string;
 };
 
 const uploads: UploadItem[] = [
@@ -74,7 +76,7 @@ const uploads: UploadItem[] = [
     key: "exam-centers",
     title: "SP Exam Centers Update",
     description: "Upload the SP exam center update file.",
-    endpoint: "exam-centers",
+    endpoint: "exam-centers-update",
     icon: FileCheck,
   },
 ];
@@ -93,6 +95,7 @@ const reports: ReportItem[] = [
     description: "Download the standard URN reference format.",
     endpoint: "urn-reference",
     icon: FileSpreadsheet,
+    staticFile: appUrl("/downloads/URN_Generation_Format.xlsx"),
   },
   {
     key: "approved-cases",
@@ -215,6 +218,7 @@ export default function SsoDataReportsPage() {
       if (!response.ok) {
         throw new Error(result.message || "Upload failed.");
       }
+
 
       setMessage(item.key, "success", result.message || "Upload successful.");
       setSelectedFiles((prev) => ({ ...prev, [item.key]: null }));
@@ -475,19 +479,26 @@ export default function SsoDataReportsPage() {
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDownload(item)}
-                    disabled={isBusy}
-                    className="flex shrink-0 items-center gap-1.5 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-700 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isBusy ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
+                  {item.staticFile ? (
+                    <a
+                      href={item.staticFile}
+                      download
+                      className="flex shrink-0 items-center gap-1.5 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-700 hover:shadow-md"
+                    >
                       <Download className="h-3.5 w-3.5" />
-                    )}
-                    {isBusy ? "Please wait" : "Download"}
-                  </button>
+                      Download
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(item)}
+                      disabled={downloading === item.key}
+                      className="flex shrink-0 items-center gap-1.5 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-700 disabled:opacity-60"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      {downloading === item.key ? "Downloading..." : "Download"}
+                    </button>
+                  )}
                 </div>
               );
             })}
