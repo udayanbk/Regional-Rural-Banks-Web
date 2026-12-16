@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { apiFetchClient } from "@/lib/api-client";
 
 import ApplicationFormLayout from "@/components/sp/application/ApplicationFormLayout";
 import { useApplicationForm } from "@/components/sp/application/ApplicationFormProvider";
@@ -13,47 +14,28 @@ import {
   type DetailsFormData,
 } from "@/lib/validations/application.schema";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4444/api/v1";
+type ExamCenter = {
+  id: number;
+  center: string;
+};
 
-const qualificationOptions = [
-  "ICWA/CFA/CS",
-  "MBA",
-  "Doctor",
-  "Engineer",
-  "LLB",
-  "Associate/Fellow of Institute of Actuaries of India",
-  "Associate/Fellow of CII London",
-  "Associate/Fellow of Insurance Institute of India",
-  "Post Graduate Qualification of Institute of Insurance and Risk Management Hyderabad",
-];
+type ExamLanguage = {
+  id: number;
+  language: string;
+};
 
-const examCenterOptions = [
-  { value: "mumbai", label: "Mumbai" },
-  { value: "pune", label: "Pune" },
-  { value: "nashik", label: "Nashik" },
-];
+type DetailsDropdownResponse = {
+  examCenters: ExamCenter[];
+  examLanguages: ExamLanguage[];
+  qualificationOptions: string[];
+  monthOptions: string[];
+};
 
-const examLanguageOptions = [
-  { value: "english", label: "English" },
-  { value: "hindi", label: "Hindi" },
-  { value: "marathi", label: "Marathi" },
-];
-
-const monthOptions = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
+type ApiResponse<T> = {
+  success: boolean;
+  message?: string;
+  data: T;
+};
 
 const currentYear = new Date().getFullYear();
 
@@ -75,6 +57,11 @@ export default function DetailedInformationPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState("");
+  const [examCenterOptions, setExamCenterOptions] = useState<Option[]>([]);
+  const [examLanguageOptions, setExamLanguageOptions] = useState<Option[]>([]);
+  const [qualificationOptions, setQualificationOptions] = useState<string[]>([]);
+  const [monthOptions, setMonthOptions] = useState<string[]>([]);
+
 
   const {
     draft,
@@ -101,6 +88,58 @@ export default function DetailedInformationPage() {
 
   const sameAsCommunication = watch("same_as_communication");
 
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadDropdowns = async () => {
+      try {
+        const result = await apiFetchClient<ApiResponse<DetailsDropdownResponse>>(
+          "/sp-applications/details-dropdown",
+        );
+
+        if (!result.success) {
+          throw new Error(result.message || "Unable to load dropdown options.");
+        }
+
+        if (cancelled) return;
+
+        const resultData = result.data;
+
+        // The form stores the center/language names, not their database IDs.
+        // Convert API records into the common { value, label } dropdown shape.
+        setExamCenterOptions(
+          (resultData.examCenters ?? []).map((item) => ({
+            value: item.center,
+            label: item.center,
+          })),
+        );
+        setExamLanguageOptions(
+          (resultData.examLanguages ?? []).map((item) => ({
+            value: item.language,
+            label: item.language,
+          })),
+        );
+        setQualificationOptions(resultData.qualificationOptions ?? []);
+        setMonthOptions(resultData.monthOptions ?? []);
+      } catch (error) {
+        if (!cancelled) {
+          setApiError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load dropdown options.",
+          );
+        }
+      }
+    };
+
+    void loadDropdowns();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+
 
 useEffect(() => {
   let cancelled = false;
@@ -110,20 +149,9 @@ useEffect(() => {
       setIsLoading(true);
       setApiError("");
 
-      const response = await fetch(
-        `${API_BASE_URL}/sp-applications/me`,
-        {
-          method: "GET",
-          credentials: "include",
-          cache: "no-store",
-        },
+      const result = await apiFetchClient<{ data: Record<string, any> | null }>(
+        "/sp-applications/me",
       );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || "Unable to load application.");
-      }
 
       if (!result.data) {
         router.replace("/sp/application/new/primary");
@@ -240,25 +268,10 @@ useEffect(() => {
           }
         : data;
 
-      const response = await fetch(
-        `${API_BASE_URL}/sp-applications/${applicationId}/details`,
-        {
-          method: "PATCH",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(finalData),
-        },
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.message || "Unable to save application details.",
-        );
-      }
+      await apiFetchClient(`/sp-applications/${applicationId}/details`, {
+        method: "PATCH",
+        body: finalData,
+      });
 
       updateStep("details", finalData);
       completeStep(2);
@@ -496,7 +509,6 @@ useEffect(() => {
     );
   };
 
-  if (completedStep < 1) return null;
   if (completedStep < 1) return null;
 
   if (isLoading) {

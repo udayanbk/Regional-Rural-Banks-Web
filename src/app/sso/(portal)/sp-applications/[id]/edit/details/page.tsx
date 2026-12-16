@@ -12,48 +12,9 @@ import {
   detailsSchema,
   type DetailsFormData,
 } from "@/lib/validations/application.schema";
+import { apiFetchClient } from "@/lib/api-client";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4444/api/v1";
-
-const qualificationOptions = [
-  "ICWA/CFA/CS",
-  "MBA",
-  "Doctor",
-  "Engineer",
-  "LLB",
-  "Associate/Fellow of Institute of Actuaries of India",
-  "Associate/Fellow of CII London",
-  "Associate/Fellow of Insurance Institute of India",
-  "Post Graduate Qualification of Institute of Insurance and Risk Management Hyderabad",
-];
-
-const examCenterOptions = [
-  { value: "mumbai", label: "Mumbai" },
-  { value: "pune", label: "Pune" },
-  { value: "nashik", label: "Nashik" },
-];
-
-const examLanguageOptions = [
-  { value: "english", label: "English" },
-  { value: "hindi", label: "Hindi" },
-  { value: "marathi", label: "Marathi" },
-];
-
-const monthOptions = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
+// const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4444/api/v1";
 
 const currentYear = new Date().getFullYear();
 
@@ -71,12 +32,41 @@ type Option = {
   label: string;
 };
 
+type ExamCenter = {
+  id: number;
+  center: string;
+};
+
+type ExamLanguage = {
+  id: number;
+  language: string;
+};
+
+type DetailsDropdownResponse = {
+  examCenters: ExamCenter[];
+  examLanguages: ExamLanguage[];
+  qualificationOptions: string[];
+  monthOptions: string[];
+};
+
+type ApiResponse<T> = {
+  success: boolean;
+  message?: string;
+  data: T;
+};
+
 export default function DetailedInformationPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const applicationId = Number(params.id);
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState("");
+  const [examCenterOptions, setExamCenterOptions] = useState<Option[]>([]);
+  const [examLanguageOptions, setExamLanguageOptions] = useState<Option[]>([]);
+  const [qualificationOptions, setQualificationOptions] = useState<string[]>(
+    [],
+  );
+  const [monthOptions, setMonthOptions] = useState<string[]>([]);
 
   const { draft, completedStep, updateStep, completeStep, setApplication } =
     useApplicationForm();
@@ -100,6 +90,57 @@ export default function DetailedInformationPage() {
   useEffect(() => {
     let cancelled = false;
 
+    const loadDropdowns = async () => {
+      try {
+        const result = await apiFetchClient<
+          ApiResponse<DetailsDropdownResponse>
+        >("/sp-applications/sso/details-dropdown");
+
+        if (!result.success) {
+          throw new Error(result.message || "Unable to load dropdown options.");
+        }
+
+        if (cancelled) return;
+
+        const resultData = result.data;
+
+        // The form stores the center/language names, not their database IDs.
+        // Convert API records into the common { value, label } dropdown shape.
+        setExamCenterOptions(
+          (resultData.examCenters ?? []).map((item) => ({
+            value: item.center,
+            label: item.center,
+          })),
+        );
+        setExamLanguageOptions(
+          (resultData.examLanguages ?? []).map((item) => ({
+            value: item.language,
+            label: item.language,
+          })),
+        );
+        setQualificationOptions(resultData.qualificationOptions ?? []);
+        setMonthOptions(resultData.monthOptions ?? []);
+      } catch (error) {
+        if (!cancelled) {
+          setApiError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load dropdown options.",
+          );
+        }
+      }
+    };
+
+    void loadDropdowns();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
     const loadApplication = async () => {
       try {
         setIsLoading(true);
@@ -110,20 +151,9 @@ export default function DetailedInformationPage() {
           return;
         }
 
-        const response = await fetch(
-          `${API_BASE_URL}/sp-applications/${applicationId}/sso-edit`,
-          {
-            method: "GET",
-            credentials: "include",
-            cache: "no-store",
-          },
-        );
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.message || "Unable to load application.");
-        }
+        const result = await apiFetchClient<{
+          data: Record<string, any> | null;
+        }>(`/sp-applications/${applicationId}/sso-edit`);
 
         if (!result.data) {
           throw new Error("Application details not found.");
@@ -134,7 +164,6 @@ export default function DetailedInformationPage() {
             "This application is no longer available for editing.",
           );
         }
-
         const data = result.data;
 
         if (cancelled) return;
@@ -244,19 +273,15 @@ export default function DetailedInformationPage() {
           }
         : data;
 
-      const response = await fetch(
-        `${API_BASE_URL}/sp-applications/${applicationId}/details/sso`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify(finalData),
-        },
-      );
+      const result = await apiFetchClient<{
+        message: string;
+        data: Record<string, any> | null;
+      }>(`/sp-applications/${applicationId}/details/sso`, {
+        method: "PATCH",
+        body: finalData,
+      });
 
-      const result = await response.json();
-
-      if (!response.ok) {
+      if (!result.data) {
         throw new Error(
           result.message || "Unable to save application details.",
         );
