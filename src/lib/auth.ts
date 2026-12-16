@@ -2,12 +2,12 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 
-import { apiFetch } from "@/lib/api";
+import { apiFetchServer } from "@/lib/api";
 import type { AuthSession, PortalType } from "@/types/auth";
 
 export async function getSession(): Promise<AuthSession | null> {
   try {
-    const session = await apiFetch<AuthSession>("/auth/session");
+    const session = await apiFetchServer<AuthSession>("/auth/session");
 
     if (!session.authenticated) return null;
 
@@ -19,7 +19,7 @@ export async function getSession(): Promise<AuthSession | null> {
 
 export async function getSsoSession(): Promise<AuthSession | null> {
   try {
-    const session = await apiFetch<AuthSession>("/auth/sso/session");
+    const session = await apiFetchServer<AuthSession>("/auth/sso/session");
 
     if (!session.authenticated) return null;
 

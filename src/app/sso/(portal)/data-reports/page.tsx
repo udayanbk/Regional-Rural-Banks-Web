@@ -40,9 +40,16 @@ const uploads: UploadItem[] = [
   {
     key: "bulk-urn",
     title: "Bulk Update URN",
-    description: "Upload an Excel file to update URN details.",
+    description: "Update SP URN whose sp form is submitted and approved.",
     endpoint: "bulk-urn",
     icon: Database,
+  },
+  {
+    key: "bulk-batch",
+    title: "Bulk Update Batch IDs",
+    description: "Update SP exam Batch IDs whose exam request is sumbitted.",
+    endpoint: "bulk-batch",
+    icon: FileCheck,
   },
   {
     key: "iii-status",
@@ -83,19 +90,34 @@ const uploads: UploadItem[] = [
 
 const reports: ReportItem[] = [
   {
+    key: "urn-reference",
+    title: "Reference Format – Bulk Update URN",
+    description: "Download the standard URN reference format.",
+    endpoint: "urn-reference",
+    icon: FileSpreadsheet,
+    staticFile: appUrl("/downloads/URN_Generation_Request_Format.xlsx"),
+  },
+  {
+    key: "exam-bulk-reference",
+    title: "Reference Format - Bulk Exam Request",
+    description: "Download the standard URN reference format.",
+    endpoint: "exam-bulk-reference",
+    icon: FileSpreadsheet,
+    staticFile: appUrl("/downloads/Exam_Bulk_Request_Format.xlsx"),
+  },
+  {
+    key: "pending-batch",
+    title: "Pending Batch ID Report",
+    description: "SP submitted exam request and waiting for Batch ID update",
+    endpoint: "pending-batch",
+    icon: FileSpreadsheet,
+  },
+  {
     key: "iii-summary",
     title: "III Update Summary",
     description: "Summary of III status updates.",
     endpoint: "iii-summary",
     icon: ClipboardList,
-  },
-  {
-    key: "urn-reference",
-    title: "Reference Format – URN",
-    description: "Download the standard URN reference format.",
-    endpoint: "urn-reference",
-    icon: FileSpreadsheet,
-    staticFile: appUrl("/downloads/URN_Generation_Format.xlsx"),
   },
   {
     key: "approved-cases",
@@ -218,7 +240,6 @@ export default function SsoDataReportsPage() {
       if (!response.ok) {
         throw new Error(result.message || "Upload failed.");
       }
-
 
       setMessage(item.key, "success", result.message || "Upload successful.");
       setSelectedFiles((prev) => ({ ...prev, [item.key]: null }));

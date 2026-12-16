@@ -95,7 +95,6 @@ export const ssoNavigation: NavigationItem[] = [
     label: "Examinations",
     href: "/sso/examinations",
     icon: GraduationCap,
-    permission: "sp-exams",
   },
   {
     label: "SSO SBIG Master",

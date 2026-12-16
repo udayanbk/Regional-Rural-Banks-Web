@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { apiFetch } from "@/lib/api";
+import { apiFetchServer } from "@/lib/api";
 
 type SpApplication = {
   id: number;
@@ -31,7 +31,7 @@ const statusLabels: Record<string, string> = {
 };
 
 export default async function SPApplicationsPage() {
-  const response = await apiFetch<MyApplicationResponse>("/sp-applications/me");
+  const response = await apiFetchServer<MyApplicationResponse>("/sp-applications/me");
 
   const application = response.data;
 
