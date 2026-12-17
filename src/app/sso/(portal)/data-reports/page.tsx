@@ -18,6 +18,7 @@ import {
   CalendarDays,
 } from "lucide-react";
 import { appUrl } from "@/lib/app-url";
+import { apiFetchClient } from "@/lib/api-client";
 
 type UploadItem = {
   key: string;
@@ -109,7 +110,7 @@ const reports: ReportItem[] = [
     key: "pending-batch",
     title: "Pending Batch ID Report",
     description: "SP submitted exam request and waiting for Batch ID update",
-    endpoint: "pending-batch",
+    endpoint: "pending-batch-export",
     icon: FileSpreadsheet,
   },
   {
@@ -260,6 +261,7 @@ export default function SsoDataReportsPage() {
 
   const handleDownload = async (item: ReportItem) => {
     setDownloading(item.key);
+
     setMessages((prev) => {
       const next = { ...prev };
       delete next[item.key];
@@ -267,18 +269,47 @@ export default function SsoDataReportsPage() {
     });
 
     try {
-      const response = await fetch(
-        `${API_URL}/sso-data/reports/${item.endpoint}`,
-        { credentials: "include" },
-      );
+      // Static reference file.
+      if (item.staticFile) {
+        const link = document.createElement("a");
+        link.href = item.staticFile;
+        link.download = "";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
 
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(result.message || "Request failed.");
+        setMessage(item.key, "success", "File downloaded successfully.");
+        return;
       }
 
-      setMessage(item.key, "success", result.message || "Request successful.");
+      // Dynamic report download using shared API client.
+      const blob = await apiFetchClient<Blob>(
+        `/sso-data/reports/${item.endpoint}`,
+        {
+          method: "GET",
+          responseType: "blob",
+        },
+      );
+
+      if (!blob.size) {
+        throw new Error("The generated report is empty.");
+      }
+
+      const downloadUrl = window.URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = `RRB_${item.key}_${new Date()
+        .toISOString()
+        .slice(0, 10)}.xlsx`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(downloadUrl);
+
+      setMessage(item.key, "success", "Report downloaded successfully.");
     } catch (error) {
       setMessage(
         item.key,
