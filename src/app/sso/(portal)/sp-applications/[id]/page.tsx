@@ -109,6 +109,8 @@ export default function SPApplicationDetailsPage() {
   const [userRole, setUserRole] = useState("");
   const [urnNumber, setUrnNumber] = useState("");
   const [applicationStatus, setApplicationStatus] = useState("");
+  const [documentsRefreshKey, setDocumentsRefreshKey] = useState(0);
+  const [applicationUrn, setApplicationUrn] = useState("");
 
   const [showDiscrepancyModal, setShowDiscrepancyModal] = useState(false);
   const [discrepancyReasons, setDiscrepancyReasons] = useState<
@@ -125,7 +127,6 @@ export default function SPApplicationDetailsPage() {
   const [trainingStatusLoading, setTrainingStatusLoading] = useState(false);
   const [trainingData, setTrainingData] = useState<TrainingDetails>();
   const [isTrainingUpdating, setIsTrainingUpdating] = useState(false);
-
 
   const [trainingForm, setTrainingForm] = useState({
     trainingPayment: false,
@@ -151,115 +152,140 @@ export default function SPApplicationDetailsPage() {
   const getDocumentUrl = (documentId: number) =>
     `${API_BASE_URL}/sp-applications/${applicationId}/documents/sso/${documentId}/file`;
 
-  const loadDocuments = useCallback(async () => {
-    const previewUrls: string[] = [];
+  const loadDocuments = useCallback(
+    async (signal: AbortSignal) => {
+      const previewUrls: string[] = [];
 
-    try {
-      setIsLoading(true);
-      setApiError("");
+      try {
+        setIsLoading(true);
+        setApiError("");
 
-      const response = await fetch(
-        `${API_BASE_URL}/sp-applications/${applicationId}/documents/sso`,
-        {
-          method: "GET",
-          credentials: "include",
-          cache: "no-store",
-        },
-      );
+        const response = await fetch(
+          `${API_BASE_URL}/sp-applications/${applicationId}/documents/sso`,
+          {
+            method: "GET",
+            credentials: "include",
+            cache: "no-store",
+            signal,
+          },
+        );
 
-      const result = await response.json();
+        const result = await response.json();
 
-      if (!response.ok) {
-        throw new Error(result.message || "Unable to load documents.");
-      }
-      setUserRole(result.userRole ?? "");
-      setApplicationStatus(result.data.applicationStatus ?? "");
-      setApplicationNumber(result.data.applicationNumber ?? "");
-      const documentData = result.data.documents as Record<
-        string,
-        DocumentMetadata
-      >;
-      setTrainingData(result?.data?.training);
-      const items: DocumentItem[] = documentOrder.map((key) => {
-        const metadata = documentData[key];
+        if (!response.ok) {
+          throw new Error(result.message || "Unable to load documents.");
+        }
 
-        return {
-          key,
-          label: documentLabels[key],
-          uploaded: metadata?.uploaded ?? false,
-          documentId: metadata?.documentId,
-          mimeType: metadata?.mimeType,
-          fileName: metadata?.fileName,
-          actualFileName: metadata?.actualFileName,
-        };
-      });
+        if (signal.aborted) return [];
 
-      const previewItems = await Promise.all(
-        items.map(async (item) => {
-          if (!item.uploaded || !item.documentId) {
-            return item;
-          }
+        setUserRole(result.userRole ?? "");
+        setApplicationStatus(result.data.applicationStatus ?? "");
+        setApplicationNumber(result.data.applicationNumber ?? "");
+        setTrainingData(result?.data?.training);
+        setApplicationUrn(result.data.urn ?? "");
 
-          try {
-            const fileResponse = await fetch(
-              `${API_BASE_URL}/sp-applications/${applicationId}/documents/sso/${item.documentId}/file`,
-              {
-                method: "GET",
-                credentials: "include",
-                cache: "no-store",
-              },
-            );
+        const documentData = result.data.documents as Record<
+          string,
+          DocumentMetadata
+        >;
 
-            if (!fileResponse.ok) {
-              const errorResult = await fileResponse.json().catch(() => null);
-              throw new Error(
-                errorResult?.message || "Unable to preview document.",
+        const items: DocumentItem[] = documentOrder.map((key) => {
+          const metadata = documentData[key];
+
+          return {
+            key,
+            label: documentLabels[key],
+            uploaded: metadata?.uploaded ?? false,
+            documentId: metadata?.documentId,
+            mimeType: metadata?.mimeType,
+            fileName: metadata?.fileName,
+            actualFileName: metadata?.actualFileName,
+          };
+        });
+
+        const previewItems = await Promise.all(
+          items.map(async (item) => {
+            if (!item.uploaded || !item.documentId) return item;
+
+            try {
+              const fileResponse = await fetch(
+                `${API_BASE_URL}/sp-applications/${applicationId}/documents/sso/${item.documentId}/file`,
+                {
+                  method: "GET",
+                  credentials: "include",
+                  cache: "no-store",
+                  signal,
+                },
               );
+
+              if (!fileResponse.ok) {
+                const errorResult = await fileResponse.json().catch(() => null);
+                throw new Error(
+                  errorResult?.message || "Unable to preview document.",
+                );
+              }
+
+              const blob = await fileResponse.blob();
+
+              if (signal.aborted) return item;
+
+              const previewUrl = URL.createObjectURL(blob);
+              previewUrls.push(previewUrl);
+
+              return {
+                ...item,
+                previewUrl,
+              };
+            } catch (error) {
+              if (signal.aborted) return item;
+
+              return {
+                ...item,
+                previewError:
+                  error instanceof Error
+                    ? error.message
+                    : "Unable to preview document.",
+              };
             }
+          }),
+        );
 
-            const blob = await fileResponse.blob();
-            const previewUrl = URL.createObjectURL(blob);
+        if (signal.aborted) {
+          previewUrls.forEach((url) => URL.revokeObjectURL(url));
+          return [];
+        }
 
-            previewUrls.push(previewUrl);
+        setDocuments(previewItems);
 
-            return {
-              ...item,
-              previewUrl,
-            };
-          } catch (error) {
-            return {
-              ...item,
-              previewError:
-                error instanceof Error
-                  ? error.message
-                  : "Unable to preview document.",
-            };
-          }
-        }),
-      );
+        return previewUrls;
+      } catch (error) {
+        if (!signal.aborted) {
+          setApiError(
+            error instanceof Error
+              ? error.message
+              : "Something went wrong while loading documents.",
+          );
+        }
 
-      setDocuments(previewItems);
-    } catch (error) {
-      setApiError(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong while loading documents.",
-      );
-    } finally {
-      setIsLoading(false);
-    }
-
-    return previewUrls;
-  }, [applicationId]);
+        previewUrls.forEach((url) => URL.revokeObjectURL(url));
+        return [];
+      } finally {
+        if (!signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [applicationId, documentsRefreshKey],
+  );
 
   useEffect(() => {
+    const controller = new AbortController();
     let previewUrls: string[] = [];
-    let cancelled = false;
 
     const load = async () => {
-      const urls = await loadDocuments();
+      const urls = await loadDocuments(controller.signal);
 
-      if (cancelled) {
+      if (controller.signal.aborted) {
         urls.forEach((url) => URL.revokeObjectURL(url));
       } else {
         previewUrls = urls;
@@ -269,7 +295,7 @@ export default function SPApplicationDetailsPage() {
     void load();
 
     return () => {
-      cancelled = true;
+      controller.abort();
       previewUrls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [loadDocuments]);
@@ -541,19 +567,6 @@ export default function SPApplicationDetailsPage() {
         );
       }
 
-      //   const blob = await response.blob();
-      //   const downloadUrl = window.URL.createObjectURL(blob);
-
-      //   const link = document.createElement("a");
-      //   link.href = downloadUrl;
-      //   link.download = `application_${applicationId}_sp_documents.pdf`;
-
-      //   document.body.appendChild(link);
-      //   link.click();
-      //   link.remove();
-
-      //   window.setTimeout(() => window.URL.revokeObjectURL(downloadUrl), 1000);
-
       const blob = await response.blob();
       const pdfUrl = window.URL.createObjectURL(blob);
 
@@ -708,8 +721,8 @@ export default function SPApplicationDetailsPage() {
         );
       } else {
         setUrnGenerateError("");
-        await loadDocuments();
         setShowUrnModal(false);
+        setDocumentsRefreshKey((prev) => prev + 1);
       }
     } catch (error) {
       setUrnGenerateError(
@@ -720,52 +733,52 @@ export default function SPApplicationDetailsPage() {
     }
   };
 
-const handleUpdateTrainingStatus = async () => {
-  if (isTrainingUpdating) return;
+  const handleUpdateTrainingStatus = async () => {
+    if (isTrainingUpdating) return;
 
-  setIsTrainingUpdating(true);
+    setIsTrainingUpdating(true);
 
-  try {
-    const payload = {
-      applicationId: parseInt(applicationId),
-      trainingPayment: trainingForm.trainingPayment,
-      trainingHrsCompleted: trainingForm.trainingHrsCompleted,
-      trainingStatus: trainingForm.trainingStatus,
-    };
+    try {
+      const payload = {
+        applicationId: parseInt(applicationId),
+        trainingPayment: trainingForm.trainingPayment,
+        trainingHrsCompleted: trainingForm.trainingHrsCompleted,
+        trainingStatus: trainingForm.trainingStatus,
+      };
 
-    const response = await fetch(
-      `${API_BASE_URL}/sp-applications/sso/update-sp-training`,
-      {
-        method: "POST",
-        credentials: "include",
-        cache: "no-store",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await fetch(
+        `${API_BASE_URL}/sp-applications/sso/update-sp-training`,
+        {
+          method: "POST",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
         },
-        body: JSON.stringify(payload),
-      },
-    );
+      );
 
-    const result = await response.json();
+      const result = await response.json();
 
-    if (!response.ok) {
-      throw new Error(result.message || "Unable to update training.");
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to update training.");
+      }
+
+      setShowTrainingModal(false);
+
+      showToast("success", "Training data updated.");
+    } catch (error) {
+      console.error("Training update error:", error);
+
+      showToast(
+        "error",
+        error instanceof Error ? error.message : "Unable to update training.",
+      );
+    } finally {
+      setIsTrainingUpdating(false);
     }
-
-    setShowTrainingModal(false);
-
-    showToast("success", "Training data updated.");
-  } catch (error) {
-    console.error("Training update error:", error);
-
-    showToast(
-      "error",
-      error instanceof Error ? error.message : "Unable to update training.",
-    );
-  } finally {
-    setIsTrainingUpdating(false);
-  }
-};
+  };
 
   return (
     <div className="space-y-6">
@@ -964,11 +977,12 @@ const handleUpdateTrainingStatus = async () => {
               type="number"
               min={0}
               max={trainingForm.trainingHrsSelected}
-              value={trainingForm.trainingHrsCompleted}
+              value={trainingForm.trainingHrsCompleted || ""}
               onChange={(e) =>
                 setTrainingForm((prev) => ({
                   ...prev,
-                  trainingHrsCompleted: Number(e.target.value),
+                  trainingHrsCompleted:
+                    e.target.value === "" ? 0 : Number(e.target.value),
                 }))
               }
               className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
@@ -1039,7 +1053,10 @@ const handleUpdateTrainingStatus = async () => {
             <p className="text-sm text-red-600">{apiError}</p>
             <button
               type="button"
-              onClick={() => void loadDocuments()}
+              onClick={() => {
+                const controller = new AbortController();
+                void loadDocuments(controller.signal);
+              }}
               className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm text-white"
             >
               Retry
@@ -1089,45 +1106,15 @@ const handleUpdateTrainingStatus = async () => {
       </div>
 
       {/* Application Actions */}
+
+      {/* Application Actions */}
       <div className="rounded-xl border border-border bg-card p-5">
         <h2 className="text-base font-semibold">Application Actions</h2>
 
         <div className="mt-5 flex flex-wrap gap-3">
-          {SSO_LICENSING_ROLES.includes(userRole) && (
-            <>
-              <button
-                type="button"
-                onClick={handleApprove}
-                disabled={isApproving || applicationStatus !== "SUBMITTED"}
-                className="rounded-lg bg-green-600 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-green-700 disabled:cursor-not-allowed"
-              >
-                {isApproving
-                  ? "Approving..."
-                  : !["SUBMITTED", "DISCREPANCY"].includes(applicationStatus)
-                    ? "Approved"
-                    : "Approve"}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleRaiseDiscrepancy}
-                disabled={
-                  discrepancyLoading ||
-                  !["SUBMITTED", "APPROVED"].includes(applicationStatus)
-                }
-                className="inline-flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed"
-              >
-                {discrepancyLoading
-                  ? "Loading..."
-                  : ["SUBMITTED"].includes(applicationStatus)
-                    ? "Raise Discrepancy"
-                    : "Discrepancy Raised"}
-              </button>
-            </>
-          )}
-
-          {SSO_EDITOR_ROLES.includes(userRole) &&
-            applicationStatus === "DISCREPANCY" && (
+          {/* DISCREPANCY: Only Edit SP Form */}
+          {applicationStatus === "DISCREPANCY" &&
+            SSO_EDITOR_ROLES.includes(userRole) && (
               <button
                 type="button"
                 onClick={() =>
@@ -1141,52 +1128,74 @@ const handleUpdateTrainingStatus = async () => {
               </button>
             )}
 
-          {SSO_URN_BATCH_ID_ROLES.includes(userRole) &&
-          applicationStatus === "APPROVED" ? (
-            <button
-              type="button"
-              onClick={() => setShowUrnModal(true)}
-              disabled={
-                isGeneratingUrn ||
-                !["SUBMITTED", "URN_GENERATED", "APPROVED"].includes(
-                  applicationStatus,
-                )
-              }
-              className="rounded-md bg-green-600 px-4 py-2 text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isGeneratingUrn ? "Loading..." : "Generate URN"}
-            </button>
-          ) : !["DISCREPANCY", "APPROVED", "SUBMITTED"].includes(
+          {/* SUBMITTED: Only Approve and Raise Discrepancy */}
+          {applicationStatus === "SUBMITTED" &&
+            SSO_LICENSING_ROLES.includes(userRole) && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleApprove}
+                  disabled={isApproving}
+                  className="rounded-lg bg-green-600 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-green-700 disabled:cursor-not-allowed"
+                >
+                  {isApproving ? "Approving..." : "Approve"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRaiseDiscrepancy}
+                  disabled={discrepancyLoading}
+                  className="inline-flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed"
+                >
+                  {discrepancyLoading ? "Loading..." : "Raise Discrepancy"}
+                </button>
+              </>
+            )}
+
+          {/* APPROVED: Generate URN only (if authorized) */}
+          {applicationStatus === "APPROVED" &&
+            SSO_URN_BATCH_ID_ROLES.includes(userRole) && (
+              <button
+                type="button"
+                onClick={() => setShowUrnModal(true)}
+                disabled={isGeneratingUrn}
+                className="rounded-md bg-green-600 px-4 py-2 text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isGeneratingUrn ? "Loading..." : "Generate URN"}
+              </button>
+            )}
+
+          {/* Training: Show only when status is not DRAFT, DISCREPANCY or SUBMITTED */}
+          {applicationStatus &&
+            !["DRAFT", "DISCREPANCY", "SUBMITTED"].includes(
               applicationStatus,
-            ) ? (
-            <button
-              type="button"
-              disabled
-              className="rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed"
-            >
-              {"URN Generated"}
-            </button>
-          ) : null}
+            ) &&
+            applicationUrn?.trim() && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTrainingForm({
+                    trainingPayment: trainingData?.trainingPayment ?? false,
+                    trainingHrsSelected: trainingData?.trainingHrsSelected ?? 0,
+                    trainingHrsCompleted:
+                      trainingData?.trainingHrsCompleted ?? 0,
+                    trainingStatus:
+                      trainingData?.trainingStatus ?? "NOT_STARTED",
+                  });
 
-          {
-            <button
-              type="button"
-              onClick={() => {
-                setTrainingForm({
-                  trainingPayment: trainingData?.trainingPayment ?? false,
-                  trainingHrsSelected: trainingData?.trainingHrsSelected ?? 0,
-                  trainingHrsCompleted: trainingData?.trainingHrsCompleted ?? 0,
-                  trainingStatus: trainingData?.trainingStatus ?? "NOT_STARTED",
-                });
-
-                setShowTrainingModal(true);
-              }}
-              disabled={trainingStatusLoading}
-              className="rounded-md bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700  hover:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Update Training Status
-            </button>
-          }
+                  setShowTrainingModal(true);
+                }}
+                disabled={trainingStatusLoading}
+                className="rounded-md bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700 hover:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Update Training Status
+              </button>
+            )}
+          {applicationStatus === "APPROVED" && !applicationUrn?.trim() && (
+            <span className="rounded-md bg-amber-100 px-4 py-2 text-sm font-medium text-amber-800">
+              SSE will generate URN
+            </span>
+          )}
         </div>
       </div>
 

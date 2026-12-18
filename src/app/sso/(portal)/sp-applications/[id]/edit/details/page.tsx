@@ -154,6 +154,7 @@ export default function DetailedInformationPage() {
         const result = await apiFetchClient<{
           data: Record<string, any> | null;
         }>(`/sp-applications/${applicationId}/sso-edit`);
+        console.log("result------", result)
 
         if (!result.data) {
           throw new Error("Application details not found.");
