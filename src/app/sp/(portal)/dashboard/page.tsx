@@ -51,7 +51,7 @@ const milestones: Milestone[] = [
     number: "01",
     title: "Registration",
     status: "Completed",
-    image: appUrl("/images/sp-journey/registration.webp"),
+    image: appUrl("/images/sp-journey/registration.png"),
     color: {
       accent: "#059669",
       soft: "#ecfdf5",
@@ -72,7 +72,7 @@ const milestones: Milestone[] = [
     number: "02",
     title: "SP Application",
     status: "Approved",
-    image: appUrl("/images/sp-journey/application.webp"),
+    image: appUrl("/images/sp-journey/application.png"),
     color: {
       accent: "#2563eb",
       soft: "#eff6ff",
@@ -98,7 +98,7 @@ const milestones: Milestone[] = [
     number: "03",
     title: "Training",
     status: "In Progress",
-    image: appUrl("/images/sp-journey/training.webp"),
+    image: appUrl("/images/sp-journey/trainingg.png"),
     color: {
       accent: "#7c3aed",
       soft: "#f5f3ff",
@@ -127,7 +127,7 @@ const milestones: Milestone[] = [
     number: "04",
     title: "Examination",
     status: "Pending",
-    image: appUrl("/images/sp-journey/examination.webp"),
+    image: appUrl("/images/sp-journey/examination.png"),
     color: {
       accent: "#d97706",
       soft: "#fffbeb",
@@ -167,7 +167,7 @@ const milestones: Milestone[] = [
     number: "05",
     title: "Licensing",
     status: "Not Achieved",
-    image: appUrl("/images/sp-journey/licensing.webp"),
+    image: appUrl("/images/sp-journey/licensing.png"),
     color: {
       accent: "#0f766e",
       soft: "#f0fdfa",
@@ -220,11 +220,11 @@ export default function SPDashboardPage() {
       <header className="relative flex flex-col gap-5 xl:flex-col xl:items-start xl:justify-between">
         <div className="grid grid-cols-2 gap-3 sm:min-w-[390px]">
           <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-950 to-blue-800 p-4 text-white shadow-lg shadow-blue-900/10">
-            <p className="text-xs font-medium text-blue-100">
+            <p className="text-l font-medium text-blue-100">
               Milestones progress
             </p>
             <div className="mt-1 flex items-end gap-1">
-              <span className="text-3xl font-bold">{overallProgress}%</span>
+              <span className="text-2xl font-bold">{overallProgress}%</span>
               <span className="pb-1 text-xs text-blue-100">completed</span>
             </div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20">
@@ -252,128 +252,152 @@ export default function SPDashboardPage() {
       </header>
 
       {/* <section className="mt-8" aria-labelledby="milestones-heading"> */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-5 xl:items-end xl:gap-3">
-          {milestones.map((milestone, index) => {
-            const StatusIcon = statusIcon[milestone.status];
-            const isCurrent = milestone.status === "In Progress";
-            const isComplete =
-              milestone.status === "Completed" ||
-              milestone.status === "Approved";
-            const desktopOffset = [
-              "xl:mt-28",
-              "xl:mt-20",
-              "xl:mt-12",
-              "xl:mt-4",
-              "xl:mt-0",
-            ][index];
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-5 xl:items-end xl:gap-3">
+        {milestones.map((milestone, index) => {
+          const StatusIcon = statusIcon[milestone.status];
+          const isCurrent = milestone.status === "In Progress";
+          const isComplete =
+            milestone.status === "Completed" || milestone.status === "Approved";
+          const desktopOffset = [
+            "xl:mt-28",
+            "xl:mt-20",
+            "xl:mt-12",
+            "xl:mt-4",
+            "xl:mt-0",
+          ][index];
 
-            return (
-              <article
-                key={milestone.number}
-                className={`relative flex min-w-0 flex-col ${desktopOffset}`}
+          return (
+            <article
+              key={milestone.number}
+              className={`relative m-2 flex min-w-0 flex-col ${desktopOffset} ${
+                isComplete
+                  ? "rounded-[1.7rem] ring-5"
+                  : isCurrent
+                    ? "current-step-border"
+                    : ""
+              }`}
+              style={
+                {
+                  ...(isComplete
+                    ? { "--tw-ring-color": milestone.color.accent }
+                    : {}),
+                  ...(isCurrent
+                    ? { "--step-color": milestone.color.accent }
+                    : {}),
+                } as React.CSSProperties
+              }
+            >
+              <div
+                className={`group relative flex h-full flex-col overflow-hidden rounded-[1.6rem] border bg-white shadow-[0_12px_35px_-22px_rgba(15,23,42,0.45)] transition duration-300 hover:-translate-y-1 hover:shadow-xl ${
+                  isCurrent
+                    ? "border-violet-300 shadow-violet-200/70 ring-2 ring-violet-100"
+                    : "border-slate-200"
+                }`}
               >
                 <div
-                  className={`group relative flex h-full flex-col overflow-hidden rounded-[1.6rem] border bg-white shadow-[0_12px_35px_-22px_rgba(15,23,42,0.45)] transition duration-300 hover:-translate-y-1 hover:shadow-xl ${
-                    isCurrent
-                      ? "border-violet-300 shadow-violet-200/70 ring-2 ring-violet-100"
-                      : "border-slate-200"
-                  }`}
+                  className="relative h-48 overflow-hidden sm:h-52"
+                  style={{ background: milestone.color.soft }}
                 >
                   <div
-                    className="relative h-48 overflow-hidden sm:h-52"
-                    style={{ background: milestone.color.soft }}
-                  >
-                    <div
-                      className="absolute inset-0 opacity-70"
-                      style={{
-                        background: `linear-gradient(145deg, ${milestone.color.soft}, white)`,
-                      }}
-                    />
-                    <Image
-                      src={milestone.image}
-                      alt={`${milestone.title} insurance professional`}
-                      fill
-                      priority={index < 2}
-                      sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 20vw"
-                      className="relative z-[1] object-contain object-bottom p-1"
-                    />
-                    <div
-                      className="absolute left-3 top-3 z-[2] rounded-full bg-white/90 px-2 py-1 text-[11px] font-bold tracking-wide shadow-sm"
-                      style={{ color: milestone.color.text }}
-                    >
-                      LEVEL {milestone.number}
-                    </div>
-                  </div>
-
-                  <div
-                    className="relative z-[2] -mt-1 flex items-center gap-2 px-4 py-2 text-white"
+                    className="absolute inset-0 opacity-70"
                     style={{
-                      background: `linear-gradient(110deg, ${milestone.color.accent}, ${milestone.color.progress})`,
+                      background: `linear-gradient(145deg, ${milestone.color.soft}, white)`,
                     }}
+                  />
+                  <Image
+                    src={milestone.image}
+                    alt={`${milestone.title} insurance professional`}
+                    fill
+                    priority={index < 2}
+                    sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 20vw"
+                    className="relative z-[1] object-contain object-bottom p-1"
+                  />
+                  <div
+                    className="absolute left-3 top-3 z-[2] rounded-full bg-white/90 px-2 py-1 text-[11px] font-bold tracking-wide shadow-sm"
+                    style={{ color: milestone.color.text }}
                   >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/20">
-                      {index === 0 ? (
-                        <UserRoundPlus size={18} />
-                      ) : index === 1 ? (
-                        <FileCheck2 size={18} />
-                      ) : index === 2 ? (
-                        <GraduationCap size={19} />
-                      ) : index === 3 ? (
-                        <ClipboardCheck size={18} />
-                      ) : (
-                        <Award size={18} />
-                      )}
+                    LEVEL {milestone.number}
+                  </div>
+                  {isComplete && (
+                    <div
+                      className="absolute right-3 top-3 z-[2] flex h-8 w-8 items-center justify-center rounded-full text-white shadow-md"
+                      style={{ backgroundColor: milestone.color.accent }}
+                      title="Successfully completed"
+                    >
+                      <Check size={20} strokeWidth={3} />
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  className="relative z-[2] -mt-1 flex items-center gap-2 px-4 py-2 text-white"
+                  style={{
+                    background: `linear-gradient(110deg, ${milestone.color.accent}, ${milestone.color.progress})`,
+                  }}
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/20">
+                    {index === 0 ? (
+                      <UserRoundPlus size={18} />
+                    ) : index === 1 ? (
+                      <FileCheck2 size={18} />
+                    ) : index === 2 ? (
+                      <GraduationCap size={19} />
+                    ) : index === 3 ? (
+                      <ClipboardCheck size={18} />
+                    ) : (
+                      <Award size={18} />
+                    )}
+                  </span>
+                  <h3 className="text-sm font-bold leading-tight sm:text-base">
+                    {milestone.title}
+                  </h3>
+                </div>
+
+                <div className="flex flex-1 flex-col p-3">
+                  <div className="mb-3 flex justify-center">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${statusStyles[milestone.status]}`}
+                    >
+                      <StatusIcon size={14} />
+                      {milestone.status}
                     </span>
-                    <h3 className="text-sm font-bold leading-tight sm:text-base">
-                      {milestone.title}
-                    </h3>
                   </div>
 
-                  <div className="flex flex-1 flex-col p-3">
-                    <div className="mb-3 flex justify-center">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${statusStyles[milestone.status]}`}
-                      >
-                        <StatusIcon size={14} />
-                        {milestone.status}
-                      </span>
-                    </div>
-
-                    <div className="space-y-3">
-                      {milestone.details.map((detail) => {
-                        const DetailIcon = detail.icon;
-                        return (
+                  <div className="space-y-3">
+                    {milestone.details.map((detail) => {
+                      const DetailIcon = detail.icon;
+                      return (
+                        <div
+                          key={detail.label}
+                          className="flex gap-2.5 border-t border-slate-100 pt-2"
+                        >
                           <div
-                            key={detail.label}
-                            className="flex gap-2.5 border-t border-slate-100 pt-2"
+                            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                            style={{
+                              background: milestone.color.soft,
+                              color: milestone.color.accent,
+                            }}
                           >
-                            <div
-                              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                              style={{
-                                background: milestone.color.soft,
-                                color: milestone.color.accent,
-                              }}
-                            >
-                              <DetailIcon size={16} />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-[11px] leading-4 text-slate-500">
-                                {detail.label}
-                              </p>
-                              <p className="break-words text-xs font-semibold leading-5 text-slate-800">
-                                {detail.value}
-                              </p>
-                            </div>
+                            <DetailIcon size={16} />
                           </div>
-                        );
-                      })}
-                    </div>
+                          <div className="min-w-0">
+                            <p className="text-[11px] leading-4 text-slate-500">
+                              {detail.label}
+                            </p>
+                            <p className="break-words text-xs font-semibold leading-5 text-slate-800">
+                              {detail.value}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
-              </article>
-            );
-          })}
-        </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
       {/* </section> */}
     </main>
   );

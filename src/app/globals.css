@@ -77,6 +77,38 @@ body {
   animation-fill-mode: forwards;
 }
 
+.current-step-border {
+  position: relative;
+}
+
+.current-step-border {
+  position: relative;
+}
+
+.current-step-border::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 1.7rem;
+  padding: 4px;
+  pointer-events: none;
+  z-index: 2;
+
+  background: conic-gradient(
+    from 180deg at 50% 50%,
+    var(--step-color) 0deg 90deg,
+    transparent 90deg 180deg,
+    transparent 180deg 270deg,
+    var(--step-color) 270deg 360deg
+  );
+
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toast-enter {
     animation: none;
