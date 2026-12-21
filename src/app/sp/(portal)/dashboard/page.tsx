@@ -98,7 +98,7 @@ const milestones: Milestone[] = [
     number: "03",
     title: "Training",
     status: "In Progress",
-    image: appUrl("/images/sp-journey/trainingg.png"),
+    image: appUrl("/images/sp-journey/training.png"),
     color: {
       accent: "#7c3aed",
       soft: "#f5f3ff",
