@@ -3,8 +3,21 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LockKeyhole, Mail, Eye, EyeOff } from "lucide-react";
+import { apiFetchClient } from "@/lib/api-client";
+import { ApiResponse } from "@/types/ApiResponse";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+interface LoginData {
+  mustChangePassword: boolean;
+  user: {
+    id: number;
+    employeeName: string;
+    email: string;
+    bankId: number;
+    bankName: string;
+    role: string;
+    roleName: string;
+  };
+}
 
 export default function SSOLoginForm() {
   const router = useRouter();
@@ -25,23 +38,16 @@ export default function SSOLoginForm() {
 
     try {
       setLoading(true);
-
-      const response = await fetch(`${API_URL}/auth/login`, {
+      const response = await apiFetchClient<ApiResponse<LoginData>>(`/auth/login`, {
         method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+        body: {
           email: email.trim(),
           password,
-        }),
-      });
+        }
+      })
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Invalid email or password.");
+      if (!response.success) {
+        throw new Error(response.message || "Invalid email or password.");
       }
 
       router.replace("/sso/dashboard");
