@@ -24,6 +24,7 @@ import {
 import CommonModal from "@/components/common/commonModal";
 import { appUrl } from "@/lib/app-url";
 import { apiFetchClient } from "@/lib/api-client";
+import type { ApiResponse } from "@/types/ApiResponse";
 import { ApiError } from "@/lib/api-core";
 
 interface ExamLanguage {
@@ -108,9 +109,6 @@ interface ApplicationsResponse {
   examCenters: ExamCenter[];
   total: number;
 }
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4444/api/v1";
 
 const initialForm: ExaminationForm = {
   spLanguageId: "",
@@ -229,9 +227,19 @@ export default function SSOExaminationsPage() {
     setError("");
 
     try {
-      const result = await apiFetchClient<{ data: ApplicationsResponse }>(
+      const result = await apiFetchClient<ApiResponse<ApplicationsResponse>>(
         "/sp-applications/sso/examinations",
+        {
+          method: "GET",
+          cache: "no-store",
+        },
       );
+
+      if (!result.success || !result.data) {
+        throw new Error(
+          result.message || "Unable to get examination applications.",
+        );
+      }
 
       const data = result.data;
 
@@ -244,7 +252,7 @@ export default function SSOExaminationsPage() {
           ? err.message
           : err instanceof Error
             ? err.message
-            : "Unable to fetch examination applications.",
+            : "Unable to get examination applications.",
       );
     } finally {
       setLoading(false);
@@ -356,28 +364,37 @@ export default function SSOExaminationsPage() {
     setSubmitting(true);
 
     try {
-  await apiFetchClient("/sp-applications/sso/examinations/request", {
-    method: "POST",
-    body: {
-      ...form,
-      spLanguageId: Number(form.spLanguageId),
-    },
-  });
+      const response = await apiFetchClient<ApiResponse<null>>(
+        "/sp-applications/sso/examinations/request",
+        {
+          method: "POST",
+          body: {
+            ...form,
+            spLanguageId: Number(form.spLanguageId),
+          },
+        },
+      );
 
-  setShowExamModal(false);
-  setSelectedApplication(null);
-  setForm(initialForm);
+      if (!response.success) {
+        throw new Error(
+          response.message || "Unable to submit examination request.",
+        );
+      }
 
-  await fetchApplications();
-} catch (err) {
-  setFormError(
-    err instanceof Error
-      ? err.message
-      : "Unable to submit examination request.",
-  );
-} finally {
-  setSubmitting(false);
-}
+      setShowExamModal(false);
+      setSelectedApplication(null);
+      setForm(initialForm);
+
+      await fetchApplications();
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : "Unable to submit examination request.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const closeModal = () => {
@@ -398,25 +415,19 @@ export default function SSOExaminationsPage() {
 
   const handleDownloadResponse = async () => {
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/sso-data/reports/sso/examinations/bulk-upload/response`,
+      const blob = await apiFetchClient<Blob>(
+        "/sso-data/reports/sso/examinations/bulk-upload/response",
         {
           method: "GET",
-          credentials: "include",
-          cache: "no-store",
+          responseType: "blob",
         },
       );
 
-      if (!response.ok) {
-        throw new Error("Unable to download response file.");
-      }
-
-      const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
 
       const link = document.createElement("a");
       link.href = url;
-      link.download = `Bulk_Exam_Response.xlsx`;
+      link.download = "Bulk_Exam_Response.xlsx";
 
       document.body.appendChild(link);
       link.click();
@@ -443,27 +454,21 @@ export default function SSOExaminationsPage() {
       const formData = new FormData();
       formData.append("file", selectedFile);
 
-      const response = await fetch(
-        `${API_BASE_URL}/sso-data/uploads/sso/examinations/bulk-upload`,
-        {
-          method: "POST",
-          credentials: "include",
-          cache: "no-store",
-          body: formData,
-        },
-      );
+      const response = await apiFetchClient<
+        ApiResponse<{
+          successCount: number;
+          failedCount: number;
+        }>
+      >("/sso-data/uploads/sso/examinations/bulk-upload", {
+        method: "POST",
+        body: formData,
+      });
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          Array.isArray(result.message)
-            ? result.message.join(", ")
-            : result.message || "Bulk exam request upload failed.",
-        );
+      if (!response.success || !response.data) {
+        throw new Error(response.message || "Bulk exam request upload failed.");
       }
 
-      const data = result.data;
+      const data = response.data;
 
       alert(
         `Bulk exam request upload completed.\nSuccessful: ${data.successCount}\nFailed: ${data.failedCount}`,

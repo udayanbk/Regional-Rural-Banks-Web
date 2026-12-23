@@ -4,6 +4,20 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, LockKeyhole, Mail } from "lucide-react";
 import Link from "next/link";
+import { apiFetchClient } from "@/lib/api-client";
+import type { ApiResponse } from "@/types/ApiResponse";
+
+interface SPLoginData {
+  user: {
+    id: number;
+    employeeName: string;
+    employeeId: string;
+    email: string;
+    bankId: number;
+    portal: string;
+    role: string;
+  };
+}
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -27,19 +41,16 @@ export default function SPLoginForm() {
     try {
       setLoading(true);
 
-      const response = await fetch(`${API_URL}/auth/login/request-otp`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await apiFetchClient<ApiResponse<null>>(
+        "/auth/login/request-otp",
+        {
+          method: "POST",
+          body: { email },
         },
-        body: JSON.stringify({ email }),
-      });
+      );
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to continue.");
+      if (!response.success) {
+        throw new Error(response.message || "Unable to continue.");
       }
 
       setStep("otp");
@@ -62,20 +73,16 @@ export default function SPLoginForm() {
 
     try {
       setLoading(true);
-
-      const response = await fetch(`${API_URL}/auth/login/verify-otp`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await apiFetchClient<ApiResponse<SPLoginData>>(
+        "/auth/login/verify-otp",
+        {
+          method: "POST",
+          body: { email, otp },
         },
-        body: JSON.stringify({ email, otp }),
-      });
+      );
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "OTP verification failed.");
+      if (!response.success) {
+        throw new Error(response.message || "OTP verification failed.");
       }
 
       router.replace("/sp/dashboard");

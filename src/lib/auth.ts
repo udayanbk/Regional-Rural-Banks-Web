@@ -4,14 +4,16 @@ import { redirect } from "next/navigation";
 
 import { apiFetchServer } from "@/lib/api";
 import type { AuthSession, PortalType } from "@/types/auth";
+import { ApiResponse } from "@/types/ApiResponse";
 
 export async function getSession(): Promise<AuthSession | null> {
   try {
-    const session = await apiFetchServer<AuthSession>("/auth/session");
+    const session = await apiFetchServer<ApiResponse<AuthSession>>("/auth/session");
+    console.log("session", session)
 
-    if (!session.authenticated) return null;
+    if (!session?.data?.authenticated) return null;
 
-    return session;
+    return session?.data;
   } catch {
     return null;
   }
@@ -19,11 +21,11 @@ export async function getSession(): Promise<AuthSession | null> {
 
 export async function getSsoSession(): Promise<AuthSession | null> {
   try {
-    const session = await apiFetchServer<AuthSession>("/auth/sso/session");
+    const session = await apiFetchServer<ApiResponse<AuthSession>>("/auth/sso/session");
+    console.log("SSO session", session)
+    if (!session?.data?.authenticated) return null;
 
-    if (!session.authenticated) return null;
-
-    return session;
+    return session?.data;
   } catch {
     return null;
   }
@@ -32,6 +34,7 @@ export async function getSsoSession(): Promise<AuthSession | null> {
 export async function requireAuth(
   portal: PortalType,
 ): Promise<AuthSession> {
+  console.log("starting requireAuth---------------")
   const session =
     portal === "SP"
       ? await getSession()

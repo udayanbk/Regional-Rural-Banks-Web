@@ -6,6 +6,8 @@ import { ArrowLeft, UserPlus } from "lucide-react";
 import { isAtLeast18 } from "@/lib/helpers";
 import Image from "next/image";
 import { appUrl } from "@/lib/app-url";
+import { apiFetchClient } from "@/lib/api-client";
+import type { ApiResponse } from "@/types/ApiResponse";
 
 type PortalType = "SP" | "SSO";
 
@@ -87,7 +89,6 @@ export default function SPRegisterForm() {
   const [form, setForm] = useState<FormValues>(initialValues);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const API_URL = process.env.NEXT_PUBLIC_API_URL;
   const [banks, setBanks] = useState<BankOption[]>([]);
   const [branchSearch, setBranchSearch] = useState("");
   const [branchResults, setBranchResults] = useState<BranchOption[]>([]);
@@ -105,17 +106,20 @@ export default function SPRegisterForm() {
         setBanksLoading(true);
         setBankError("");
 
-        const response = await fetch(`${API_URL}/banks`, {
-          signal: controller.signal,
-          cache: "no-store",
-        });
+        const response = await apiFetchClient<ApiResponse<BankOption[]>>(
+          "/banks",
+          {
+            method: "GET",
+            signal: controller.signal,
+            cache: "no-store",
+          },
+        );
 
-        if (!response.ok) {
-          throw new Error("Unable to fetch banks.");
+        if (!response.success || !response.data) {
+          throw new Error(response.message || "Unable to get banks.");
         }
 
-        const data: BankOption[] = await response.json();
-        setBanks(data);
+        setBanks(response.data);
       } catch (error) {
         if (error instanceof Error && error.name !== "AbortError") {
           setBankError(error.message);
@@ -149,21 +153,20 @@ export default function SPRegisterForm() {
         setBranchLoading(true);
         setBranchError("");
 
-        const response = await fetch(
-          `${API_URL}/banks/public/branches/search?bankId=${bankId}&q=${encodeURIComponent(query)}`,
+        const response = await apiFetchClient<ApiResponse<BranchOption[]>>(
+          `/banks/public/branches/search?bankId=${bankId}&q=${encodeURIComponent(query)}`,
           {
+            method: "GET",
             signal: controller.signal,
             cache: "no-store",
           },
         );
 
-        if (!response.ok) {
-          throw new Error("Unable to search branches.");
+        if (!response.success || !response.data) {
+          throw new Error(response.message || "Unable to search branches.");
         }
 
-        const result: BranchOption[] = await response.json();
-
-        setBranchResults(result);
+        setBranchResults(response.data);
         setShowBranchResults(true);
       } catch (error) {
         if (error instanceof Error && error.name !== "AbortError") {
@@ -254,24 +257,22 @@ export default function SPRegisterForm() {
     try {
       setLoading(true);
 
-      const response = await fetch(`${API_URL}/registrations`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await apiFetchClient<ApiResponse<null>>(
+        "/registrations",
+        {
+          method: "POST",
+          body: {
+            ...form,
+            bankId: Number(form.bankId),
+            branchId: form.branchId ? Number(form.branchId) : null,
+            employeeId: form.employeeId.trim() || null,
+            email: form.email.trim().toLowerCase(),
+          },
         },
-        body: JSON.stringify({
-          ...form,
-          bankId: Number(form.bankId),
-          branchId: form.branchId ? Number(form.branchId) : null,
-          employeeId: form.employeeId.trim() || null,
-          email: form.email.trim().toLowerCase(),
-        }),
-      });
+      );
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to submit registration.");
+      if (!response.success) {
+        throw new Error(response.message || "Unable to submit registration.");
       }
 
       setSubmitted(true);
@@ -312,42 +313,38 @@ export default function SPRegisterForm() {
     <div className="w-full rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
       {/* Header */}
 
-      
-<div className="mb-7 flex w-full items-center justify-between gap-6">
-  {/* lrft: Registration heading */}
-  <div className="flex-1 text-left">
-    <h1 className="text-2xl font-semibold text-primary">
-      Employee Registration
-    </h1>
+      <div className="mb-7 flex w-full items-center justify-between gap-6">
+        {/* lrft: Registration heading */}
+        <div className="flex-1 text-left">
+          <h1 className="text-2xl font-semibold text-primary">
+            Employee Registration
+          </h1>
 
-    <p className="mt-2 text-sm text-muted">
-      Enter your official employee details to request access.
-    </p>
-  </div>
-  {/* right: Both logos */}
-  <div className="flex shrink-0 flex-col items-center justify-center gap-1">
-    <Image
-      src={appUrl("/images/rrb_bank.jpg")}
-      alt="Regional Rural Banks Logo"
-      priority
-      width={96}
-      height={96}
-      className="h-[96px] w-[96px] object-contain"
-    />
+          <p className="mt-2 text-sm text-muted">
+            Enter your official employee details to request access.
+          </p>
+        </div>
+        {/* right: Both logos */}
+        <div className="flex shrink-0 flex-col items-center justify-center gap-1">
+          <Image
+            src={appUrl("/images/rrb_bank.jpg")}
+            alt="Regional Rural Banks Logo"
+            priority
+            width={96}
+            height={96}
+            className="h-[96px] w-[96px] object-contain"
+          />
 
-    <Image
-      src={appUrl("/images/sbig-logo.png")}
-      alt="SBI General Insurance Logo"
-      priority
-      width={200}
-      height={66}
-      className="h-auto w-[200px] object-contain"
-    />
-  </div>
-
-  
-</div>
-
+          <Image
+            src={appUrl("/images/sbig-logo.png")}
+            alt="SBI General Insurance Logo"
+            priority
+            width={200}
+            height={66}
+            className="h-auto w-[200px] object-contain"
+          />
+        </div>
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">

@@ -4,10 +4,17 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import ApplicationFormLayout from "@/components/sp/application/ApplicationFormLayout";
 import DocumentUploadCard from "@/components/documents/DocumentUploadCard";
-import { BackendDocumentType, documentConfigs, DocumentKey, documentKeyByBackendType, DocumentStatus, emptyUploadedDocuments, UploadedDocument } from "@/components/documents/documentConfigTypes";
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4444/api/v1";
+import {
+  BackendDocumentType,
+  documentConfigs,
+  DocumentKey,
+  documentKeyByBackendType,
+  DocumentStatus,
+  emptyUploadedDocuments,
+  UploadedDocument,
+} from "@/components/documents/documentConfigTypes";
+import { apiFetchClient } from "@/lib/api-client";
+import type { ApiResponse } from "@/types/ApiResponse";
 
 const KB = 1024;
 
@@ -73,23 +80,18 @@ export default function DocumentUploadPage() {
   const [status, setStatus] = useState<DocumentStatus | null>(null);
 
   const loadDocumentStatus = useCallback(async (id: number) => {
-    const response = await fetch(
-      `${API_BASE_URL}/sp-applications/${id}/documents`,
+    const response = await apiFetchClient<ApiResponse<DocumentStatus>>(
+      `/sp-applications/${id}/documents`,
       {
         method: "GET",
-        credentials: "include",
       },
     );
 
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        getErrorMessage(result, "Unable to load document status."),
-      );
+    if (!response.success || !response.data) {
+      throw new Error(response.message || "Unable to load document status.");
     }
 
-    const data: DocumentStatus = result.data;
+    const data = response.data;
 
     setStatus(data);
     setUploadedDocuments(normalizeDocuments(data.documents));
@@ -103,20 +105,20 @@ export default function DocumentUploadPage() {
         setLoading(true);
         setPageError("");
 
-        const response = await fetch(`${API_BASE_URL}/sp-applications/me`, {
-          method: "GET",
-          credentials: "include",
-        });
+        const response = await apiFetchClient<ApiResponse<{ id: number }>>(
+          "/sp-applications/me",
+          {
+            method: "GET",
+          },
+        );
 
-        const result = await response.json();
-
-        if (!response.ok) {
+        if (!response.success || !response.data) {
           throw new Error(
-            getErrorMessage(result, "Unable to load your application."),
+            response.message || "Unable to load your application.",
           );
         }
 
-        const id = Number(result?.data?.id);
+        const id = Number(response.data.id);
 
         if (!id) {
           throw new Error(
@@ -214,22 +216,19 @@ export default function DocumentUploadPage() {
       formData.append("file", file);
       formData.append("documentType", config.backendType);
 
-      const response = await fetch(
-        `${API_BASE_URL}/sp-applications/${applicationId}/documents`,
+      const response = await apiFetchClient<ApiResponse<DocumentStatus>>(
+        `/sp-applications/${applicationId}/documents`,
         {
           method: "POST",
-          credentials: "include",
           body: formData,
         },
       );
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(getErrorMessage(result, "Document upload failed."));
+      if (!response.success || !response.data) {
+        throw new Error(response.message || "Document upload failed.");
       }
 
-      const data: DocumentStatus = result.data;
+      const data = response.data;
 
       setStatus(data);
       setUploadedDocuments(normalizeDocuments(data.documents));
@@ -268,23 +267,18 @@ export default function DocumentUploadPage() {
       setIsSubmitting(true);
       setSubmitError("");
 
-      const response = await fetch(
-        `${API_BASE_URL}/sp-applications/${applicationId}/submit`,
+      const response = await apiFetchClient<ApiResponse<null>>(
+        `/sp-applications/${applicationId}/submit`,
         {
           method: "POST",
-          credentials: "include",
         },
       );
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          getErrorMessage(result, "Application submission failed."),
-        );
+      if (!response.success) {
+        throw new Error(response.message || "Application submission failed.");
       }
 
-      alert(result.message || "Application submitted successfully!");
+      alert(response.message || "Application submitted successfully!");
 
       router.push("/sp/application");
     } catch (error) {
@@ -339,7 +333,7 @@ export default function DocumentUploadPage() {
             </span>
           </div>
         </div>
-        
+
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {documentConfigs.map((config, index) => (
             <DocumentUploadCard

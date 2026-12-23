@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useParams, useRouter } from "next/navigation";
-
+import { apiFetchClient } from "@/lib/api-client";
+import type { ApiResponse } from "@/types/ApiResponse";
 import ApplicationFormLayout from "@/components/sp/application/ApplicationFormLayout";
 import { useApplicationForm } from "@/components/sp/application/ApplicationFormProvider";
 
@@ -42,23 +43,6 @@ type ApplicationResponse = {
     branchName: string;
   } | null;
 };
-
-type ApplicationApiResponse = {
-  message: string;
-  data: ApplicationResponse;
-};
-
-type SaveApplicationApiResponse = {
-  message: string;
-  data: {
-    id: number;
-    applicationNumber: string;
-    applicationStatus: string;
-  };
-};
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4444/api/v1";
 
 export default function PrimaryInformationPage() {
   const router = useRouter();
@@ -117,26 +101,22 @@ export default function PrimaryInformationPage() {
         setBranchLoading(true);
         setBranchError("");
 
-        const response = await fetch(
-          `${API_BASE_URL}/sp-applications/${applicationId}/sso-branches/search?q=${encodeURIComponent(query)}`,
+        const response = await apiFetchClient<ApiResponse<Branch[]>>(
+          `/sp-applications/${applicationId}/sso-branches/search?q=${encodeURIComponent(query)}`,
           {
             method: "GET",
-            credentials: "include",
             signal: controller.signal,
+            cache: "no-store",
           },
         );
 
-        if (!response.ok) {
-          if (response.status === 401) {
-            throw new Error("Your session has expired. Please login again.");
-          }
-
-          throw new Error("Unable to search branches. Please try again.");
+        if (!response.success || !response.data) {
+          throw new Error(
+            response.message || "Unable to search branches. Please try again.",
+          );
         }
 
-        const result: Branch[] = await response.json();
-
-        setBranchResults(result);
+        setBranchResults(response.data);
         setShowBranchResults(true);
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") {
@@ -174,36 +154,20 @@ export default function PrimaryInformationPage() {
         setIsLoadingApplication(true);
         setApiError("");
 
-        const response = await fetch(
-          `${API_BASE_URL}/sp-applications/${applicationId}/sso-edit`,
+        const response = await apiFetchClient<ApiResponse<ApplicationResponse>>(
+          `/sp-applications/${applicationId}/sso-edit`,
           {
             method: "GET",
-            credentials: "include",
             signal: controller.signal,
+            cache: "no-store",
           },
         );
 
-        if (!response.ok) {
-          if (response.status === 401) {
-            throw new Error(
-              "Your SSO session has expired. Please login again.",
-            );
-          }
-
-          const errorResult = await response.json().catch(() => null);
-
-          throw new Error(
-            errorResult?.message || "Unable to load application.",
-          );
+        if (!response.success || !response.data) {
+          throw new Error(response.message || "Unable to load application.");
         }
 
-        const result: ApplicationApiResponse = await response.json();
-
-        if (!result.data) {
-          throw new Error("Application details not found.");
-        }
-
-        const application = result.data;
+        const application = response.data;
 
         if (application.applicationStatus !== "DISCREPANCY") {
           throw new Error(
@@ -308,28 +272,24 @@ export default function PrimaryInformationPage() {
         throw new Error("This application can no longer be edited.");
       }
 
-      const endpoint = `${API_BASE_URL}/sp-applications/${applicationId}/primary/sso`;
-
-      const response = await fetch(endpoint, {
+      const response = await apiFetchClient<
+        ApiResponse<{
+          id: number;
+          applicationNumber: string;
+          applicationStatus: string;
+        }>
+      >(`/sp-applications/${applicationId}/primary/sso`, {
         method: "PATCH",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(data),
+        body: data,
       });
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        const message = Array.isArray(result.message)
-          ? result.message.join(", ")
-          : result.message;
-
-        throw new Error(message || "Unable to save primary information.");
+      if (!response.success || !response.data) {
+        throw new Error(
+          response.message || "Unable to save primary information.",
+        );
       }
 
-      const saved: SaveApplicationApiResponse["data"] = result.data;
+      const saved = response.data;
 
       setApplication({
         id: saved.id,

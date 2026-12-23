@@ -74,7 +74,7 @@ export default function PortalSidebar({
           return (
             <div key={item.href}>
               {hasChildren ? (
-                <details className="group">
+                <details className="group" open>
                   <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-4 py-3 text-sm text-muted transition hover:bg-blue-50 hover:text-blue-700">
                     <span className="flex items-center gap-3">
                       <Icon size={19} className="text-slate-500" />

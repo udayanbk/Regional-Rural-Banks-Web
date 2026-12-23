@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+import { apiFetchClient } from "@/lib/api-client";
+import type { ApiResponse } from "@/types/ApiResponse";
 
 export default function LogoutButton() {
   const router = useRouter();
@@ -16,21 +16,20 @@ export default function LogoutButton() {
       setLoading(true);
       setError("");
 
-      const response = await fetch(`${API_URL}/auth/logout`, {
+      const response = await apiFetchClient<ApiResponse<null>>("/auth/logout", {
         method: "POST",
-        credentials: "include",
       });
 
-      if (!response.ok) {
-        throw new Error("Unable to logout. Please try again.");
+      if (!response.success) {
+        throw new Error(
+          response.message || "Unable to logout. Please try again.",
+        );
       }
 
       router.replace("/sp");
       router.refresh();
     } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Logout failed.",
-      );
+      setError(error instanceof Error ? error.message : "Logout failed.");
     } finally {
       setLoading(false);
     }

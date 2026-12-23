@@ -97,15 +97,8 @@ export const ssoNavigation: NavigationItem[] = [
     icon: GraduationCap,
   },
   {
-    label: "SSO SBIG Master",
-    href: "/sso/sbig-employees",
-    icon: Users,
-    permission: "sbig-sso",
+    label: "SSO Data & Reports",
+    href: "/sso/data-reports",
+    icon: FileSpreadsheet,
   },
-  {
-  label: "SSO Data & Reports",
-  href: "/sso/data-reports",
-  icon: FileSpreadsheet,
-  // permission: "sso-data-reports",
-},
 ];

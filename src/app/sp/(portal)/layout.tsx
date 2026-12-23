@@ -14,6 +14,7 @@ export default async function SPLayout({
 //   await connection();
 
   const session = await requireAuth("SP");
+  console.log("session", session)
 
   return (
     <div className="min-h-screen bg-background">

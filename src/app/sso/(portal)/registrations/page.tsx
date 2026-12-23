@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -12,9 +11,8 @@ import {
   ChevronRight,
   X,
 } from "lucide-react";
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4444/api/v1";
+import { apiFetchClient } from "@/lib/api-client";
+import type { ApiResponse } from "@/types/ApiResponse";
 
 type RegistrationStatus = "PENDING" | "APPROVED" | "REJECTED";
 
@@ -84,25 +82,21 @@ export default function RRBRegistrationsPage() {
         status,
       });
 
-      const response = await fetch(
-        `${API_BASE_URL}/registrations/rrb?${params.toString()}`,
+      const response = await apiFetchClient<ApiResponse<RegistrationsResponse>>(
+        `/registrations/rrb?${params.toString()}`,
         {
           method: "GET",
-          credentials: "include",
-          headers: { Accept: "application/json" },
           cache: "no-store",
         },
       );
 
-      const result = await response.json();
-
-      if (!response.ok) {
+      if (!response.success || !response.data) {
         throw new Error(
-          result.message || "Unable to retrieve registrations.",
+          response.message || "Unable to retrieve registrations.",
         );
       }
 
-      const responseData = result as RegistrationsResponse;
+      const responseData = response.data;
 
       setRegistrations(responseData.data ?? []);
       setTotal(responseData.pagination?.total ?? 0);
@@ -112,9 +106,7 @@ export default function RRBRegistrationsPage() {
       setTotal(0);
       setTotalPages(0);
       setApiError(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong.",
+        error instanceof Error ? error.message : "Something went wrong.",
       );
     } finally {
       setIsLoading(false);
@@ -142,22 +134,19 @@ export default function RRBRegistrationsPage() {
     try {
       setApiError("");
 
-      const response = await fetch(
-        `${API_BASE_URL}/registrations/rrb/${id}`,
+      const response = await apiFetchClient<ApiResponse<RRBRegistration>>(
+        `/registrations/rrb/${id}`,
         {
-          credentials: "include",
-          headers: { Accept: "application/json" },
+          method: "GET",
           cache: "no-store",
         },
       );
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || "Unable to load registration.");
+      if (!response.success || !response.data) {
+        throw new Error(response.message || "Unable to load registration.");
       }
 
-      setSelectedRegistration(result);
+      setSelectedRegistration(response.data);
       setShowDetails(true);
     } catch (error) {
       setApiError(
@@ -179,28 +168,22 @@ export default function RRBRegistrationsPage() {
       setActionLoading(true);
       setApiError("");
 
-      const response = await fetch(
-        `${API_BASE_URL}/registrations/rrb/${selectedRegistration.id}/approve`,
+      const response = await apiFetchClient<ApiResponse<null>>(
+        `/registrations/rrb/${selectedRegistration.id}/approve`,
         {
           method: "PATCH",
-          credentials: "include",
-          headers: { Accept: "application/json" },
         },
       );
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || "Unable to approve registration.");
+      if (!response.success) {
+        throw new Error(response.message || "Unable to approve registration.");
       }
 
       setShowDetails(false);
       setSelectedRegistration(null);
       await fetchRegistrations();
     } catch (error) {
-      setApiError(
-        error instanceof Error ? error.message : "Approval failed.",
-      );
+      setApiError(error instanceof Error ? error.message : "Approval failed.");
     } finally {
       setActionLoading(false);
     }
@@ -215,25 +198,18 @@ export default function RRBRegistrationsPage() {
       setActionLoading(true);
       setApiError("");
 
-      const response = await fetch(
-        `${API_BASE_URL}/registrations/rrb/${selectedRegistration.id}/reject`,
+      const response = await apiFetchClient<ApiResponse<null>>(
+        `/registrations/rrb/${selectedRegistration.id}/reject`,
         {
           method: "PATCH",
-          credentials: "include",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
+          body: {
             reason: rejectReason.trim(),
-          }),
+          },
         },
       );
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || "Unable to reject registration.");
+      if (!response.success) {
+        throw new Error(response.message || "Unable to reject registration.");
       }
 
       setShowReject(false);
@@ -242,9 +218,7 @@ export default function RRBRegistrationsPage() {
       setRejectReason("");
       await fetchRegistrations();
     } catch (error) {
-      setApiError(
-        error instanceof Error ? error.message : "Rejection failed.",
-      );
+      setApiError(error instanceof Error ? error.message : "Rejection failed.");
     } finally {
       setActionLoading(false);
     }
@@ -596,7 +570,11 @@ export default function RRBRegistrationsPage() {
             <form onSubmit={handleReject} className="space-y-4 p-5">
               <p className="text-sm text-muted">
                 Provide a reason for rejecting{" "}
-                <strong>{selectedRegistration.employeeName || selectedRegistration.email}</strong>.
+                <strong>
+                  {selectedRegistration.employeeName ||
+                    selectedRegistration.email}
+                </strong>
+                .
               </p>
 
               <div>
@@ -651,26 +629,20 @@ export default function RRBRegistrationsPage() {
       setActionLoading(true);
       setApiError("");
 
-      const response = await fetch(
-        `${API_BASE_URL}/registrations/rrb/${registration.id}/approve`,
+      const response = await apiFetchClient<ApiResponse<null>>(
+        `/registrations/rrb/${registration.id}/approve`,
         {
           method: "PATCH",
-          credentials: "include",
-          headers: { Accept: "application/json" },
         },
       );
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || "Unable to approve registration.");
+      if (!response.success) {
+        throw new Error(response.message || "Unable to approve registration.");
       }
 
       await fetchRegistrations();
     } catch (error) {
-      setApiError(
-        error instanceof Error ? error.message : "Approval failed.",
-      );
+      setApiError(error instanceof Error ? error.message : "Approval failed.");
     } finally {
       setActionLoading(false);
     }

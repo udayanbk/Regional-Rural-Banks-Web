@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { appUrl } from "@/lib/app-url";
 import { apiFetchClient } from "@/lib/api-client";
+import type { ApiResponse } from "@/types/ApiResponse";
 
 type UploadItem = {
   key: string;
@@ -150,8 +151,6 @@ const reports: ReportItem[] = [
   },
 ];
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
-
 export default function SsoDataReportsPage() {
   const [selectedFiles, setSelectedFiles] = useState<
     Record<string, File | null>
@@ -217,6 +216,7 @@ export default function SsoDataReportsPage() {
     }
 
     setUploading(item.key);
+
     setMessages((prev) => {
       const next = { ...prev };
       delete next[item.key];
@@ -227,23 +227,24 @@ export default function SsoDataReportsPage() {
       const formData = new FormData();
       formData.append("file", file);
 
-      const response = await fetch(
-        `${API_URL}/sso-data/uploads/${item.endpoint}`,
+      const response = await apiFetchClient<ApiResponse<null>>(
+        `/sso-data/uploads/${item.endpoint}`,
         {
           method: "POST",
-          credentials: "include",
           body: formData,
         },
       );
 
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(result.message || "Upload failed.");
+      if (!response.success) {
+        throw new Error(response.message || "Upload failed.");
       }
 
-      setMessage(item.key, "success", result.message || "Upload successful.");
-      setSelectedFiles((prev) => ({ ...prev, [item.key]: null }));
+      setMessage(item.key, "success", response.message || "Upload successful.");
+
+      setSelectedFiles((prev) => ({
+        ...prev,
+        [item.key]: null,
+      }));
 
       if (fileRefs.current[item.key]) {
         fileRefs.current[item.key]!.value = "";

@@ -4,10 +4,17 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import ApplicationFormLayout from "@/components/sp/application/ApplicationFormLayout";
 import DocumentUploadCard from "@/components/documents/DocumentUploadCard";
-import { BackendDocumentType, documentConfigs, DocumentKey, documentKeyByBackendType, DocumentStatus, emptyUploadedDocuments, UploadedDocument } from "@/components/documents/documentConfigTypes";
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4444/api/v1";
+import {
+  BackendDocumentType,
+  documentConfigs,
+  DocumentKey,
+  documentKeyByBackendType,
+  DocumentStatus,
+  emptyUploadedDocuments,
+  UploadedDocument,
+} from "@/components/documents/documentConfigTypes";
+import { apiFetchClient } from "@/lib/api-client";
+import type { ApiResponse } from "@/types/ApiResponse";
 
 const KB = 1024;
 
@@ -74,23 +81,19 @@ export default function DocumentUploadPage() {
   const [status, setStatus] = useState<DocumentStatus | null>(null);
 
   const loadDocumentStatus = useCallback(async (id: number) => {
-    const response = await fetch(
-      `${API_BASE_URL}/sp-applications/${id}/documents/sso`,
+    const response = await apiFetchClient<ApiResponse<DocumentStatus>>(
+      `/sp-applications/${id}/documents/sso`,
       {
         method: "GET",
-        credentials: "include",
+        cache: "no-store",
       },
     );
 
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        getErrorMessage(result, "Unable to load document status."),
-      );
+    if (!response.success || !response.data) {
+      throw new Error(response.message || "Unable to load document status.");
     }
 
-    const data: DocumentStatus = result.data;
+    const data = response.data;
 
     setStatus(data);
     setUploadedDocuments(normalizeDocuments(data.documents));
@@ -197,33 +200,20 @@ export default function DocumentUploadPage() {
       formData.append("file", file);
       formData.append("documentType", config.backendType);
 
-      const response = await fetch(
-        `${API_BASE_URL}/sp-applications/${applicationId}/documents/sso`,
+      const response = await apiFetchClient<ApiResponse<DocumentStatus>>(
+        `/sp-applications/${applicationId}/documents/sso`,
         {
           method: "POST",
-          credentials: "include",
           body: formData,
         },
       );
 
-      const responseText = await response.text();
-
-      let result: any = null;
-
-      if (responseText.trim()) {
-        try {
-          result = JSON.parse(responseText);
-        } catch {
-          result = null;
-        }
+      if (!response.success) {
+        throw new Error(response.message || "Document upload failed.");
       }
 
-      if (!response.ok) {
-        throw new Error(getErrorMessage(result, "Document upload failed."));
-      }
-
-      if (result?.data) {
-        const data: DocumentStatus = result.data;
+      if (response.data) {
+        const data = response.data;
 
         setStatus(data);
         setUploadedDocuments(normalizeDocuments(data.documents));
@@ -270,23 +260,18 @@ export default function DocumentUploadPage() {
       setIsSubmitting(true);
       setSubmitError("");
 
-      const response = await fetch(
-        `${API_BASE_URL}/sp-applications/${applicationId}/submit/sso`,
+      const response = await apiFetchClient<ApiResponse<null>>(
+        `/sp-applications/${applicationId}/submit/sso`,
         {
           method: "POST",
-          credentials: "include",
         },
       );
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          getErrorMessage(result, "Application submission failed."),
-        );
+      if (!response.success) {
+        throw new Error(response.message || "Application submission failed.");
       }
 
-      alert(result.message || "Application submitted successfully!");
+      alert(response.message || "Application submitted successfully!");
 
       router.push("/sso/sp-applications");
     } catch (error) {

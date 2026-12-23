@@ -45,7 +45,7 @@ export default function SSOLoginForm() {
           password,
         }
       })
-
+      console.log("response----------->>", response)
       if (!response.success) {
         throw new Error(response.message || "Invalid email or password.");
       }

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-
+import { apiFetchClient } from "@/lib/api-client";
+import type { ApiResponse } from "@/types/ApiResponse";
 import ApplicationFormLayout from "@/components/sp/application/ApplicationFormLayout";
 import { useApplicationForm } from "@/components/sp/application/ApplicationFormProvider";
 
@@ -52,6 +53,17 @@ type EmployeeResponse = {
   email: string;
 };
 
+interface MyApplicationData {
+  application: ApplicationResponse | null;
+  employee: EmployeeResponse;
+}
+
+interface SaveApplicationData {
+  id: number;
+  applicationNumber: string;
+  applicationStatus: string;
+}
+
 type MyApplicationApiResponse = {
   message: string;
   data: ApplicationResponse | null;
@@ -66,9 +78,6 @@ type SaveApplicationApiResponse = {
     applicationStatus: string;
   };
 };
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4444/api/v1";
 
 export default function PrimaryInformationPage() {
   const router = useRouter();
@@ -108,7 +117,6 @@ export default function PrimaryInformationPage() {
   const selectedBranchId = watch("branch_id");
   const selectedBranchCode = watch("branch_code");
 
-  // Debounced branch search
   useEffect(() => {
     const query = branchSearch.trim();
 
@@ -126,26 +134,21 @@ export default function PrimaryInformationPage() {
         setBranchLoading(true);
         setBranchError("");
 
-        const response = await fetch(
-          `${API_BASE_URL}/banks/branches/search?q=${encodeURIComponent(query)}`,
+        const response = await apiFetchClient<ApiResponse<Branch[]>>(
+          `/banks/branches/search?q=${encodeURIComponent(query)}`,
           {
             method: "GET",
-            credentials: "include",
             signal: controller.signal,
           },
         );
 
-        if (!response.ok) {
-          if (response.status === 401) {
-            throw new Error("Your session has expired. Please login again.");
-          }
-
-          throw new Error("Unable to search branches. Please try again.");
+        if (!response.success) {
+          throw new Error(
+            response.message || "Unable to search branches. Please try again.",
+          );
         }
 
-        const result: Branch[] = await response.json();
-
-        setBranchResults(result);
+        setBranchResults(response.data ?? []);
         setShowBranchResults(true);
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") {
@@ -177,37 +180,27 @@ export default function PrimaryInformationPage() {
         setIsLoadingApplication(true);
         setApiError("");
 
-        const response = await fetch(`${API_BASE_URL}/sp-applications/me`, {
-          method: "GET",
-          credentials: "include",
-          signal: controller.signal,
-        });
+        const response = await apiFetchClient<ApiResponse<MyApplicationData>>(
+          "/sp-applications/me",
+          { method: "GET", signal: controller.signal },
+        );
 
-        if (!response.ok) {
-          if (response.status === 401) {
-            throw new Error("Your session has expired. Please login again.");
-          }
-
-          throw new Error("Unable to load your application.");
+        if (!response.success || !response.data) {
+          throw new Error(response.message || "Failed to load application.");
         }
 
-        const result: MyApplicationApiResponse = await response.json();
+        const { employee, application } = response.data;
 
-        // 1. Populate employee profile defaults first.
-        if (result.employee) {
-          setValue("candidate_name", result.employee.employeeName ?? "");
-          setValue("rrbSpNumber", result.employee.employeeId ?? "");
-          setValue("mobile_no", result.employee.mobileNo ?? "");
-          setValue("cust_email", result.employee.email ?? "");
+        if (employee) {
+          setValue("candidate_name", employee.employeeName ?? "");
+          setValue("rrbSpNumber", employee.employeeId ?? "");
+          setValue("mobile_no", employee.mobileNo ?? "");
+          setValue("cust_email", employee.email ?? "");
         }
 
-        // 2. No existing application: keep employee defaults.
-        if (!result.data) {
+        if (!application) {
           return;
         }
-
-        // 3. Existing application: saved values take precedence.
-        const application = result.data;
 
         setApplication({
           id: application.id,
@@ -217,16 +210,15 @@ export default function PrimaryInformationPage() {
 
         const primaryData: PrimaryFormData = {
           candidate_name:
-            application.candidateName ?? result.employee?.employeeName ?? "",
-          rrbSpNumber:
-            application.rrbSpNumber ?? result.employee?.employeeId ?? "",
-          cust_email: application.custEmail ?? result.employee?.email ?? "",
+            application.candidateName ?? employee?.employeeName ?? "",
+          rrbSpNumber: application.rrbSpNumber ?? employee?.employeeId ?? "",
+          cust_email: application.custEmail ?? employee?.email ?? "",
           second_email: application.secondEmail ?? "",
           branch_id: application.branchId ?? 0,
           branch_code: application.branch?.branchCode ?? "",
           branch_address: application.branch?.branchName ?? "",
           cif_no: application.cifNo ?? "",
-          mobile_no: application.mobileNo ?? result.employee?.mobileNo ?? "",
+          mobile_no: application.mobileNo ?? employee?.mobileNo ?? "",
           place: application.place ?? "",
           step_1_date: application.step1Date
             ? application.step1Date.slice(0, 10)
@@ -287,7 +279,6 @@ export default function PrimaryInformationPage() {
       shouldDirty: true,
     });
 
-    // BankBranch has branchName, not branchAddress.
     setValue("branch_address", branch.branchName, {
       shouldValidate: true,
       shouldDirty: true,
@@ -302,47 +293,42 @@ export default function PrimaryInformationPage() {
   const onSubmit = async (data: PrimaryFormData) => {
     try {
       setApiError("");
-      if (applicationStatus && !["DRAFT", "DISCREPANCY"].includes(applicationStatus)) {
+      if (
+        applicationStatus &&
+        !["DRAFT", "DISCREPANCY"].includes(applicationStatus)
+      ) {
         throw new Error("This application can no longer be edited.");
       }
 
       const endpoint = applicationId
-        ? `${API_BASE_URL}/sp-applications/${applicationId}/primary`
-        : `${API_BASE_URL}/sp-applications`;
+        ? `/sp-applications/${applicationId}/primary`
+        : "/sp-applications";
 
-      const response = await fetch(endpoint, {
-        method: applicationId ? "PATCH" : "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await apiFetchClient<ApiResponse<SaveApplicationData>>(
+        endpoint,
+        {
+          method: applicationId ? "PATCH" : "POST",
+          body: data,
         },
-        body: JSON.stringify(data),
-      });
+      );
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        const message = Array.isArray(result.message)
-          ? result.message.join(", ")
-          : result.message;
-
-        throw new Error(message || "Unable to save primary information.");
+      if (!response.success || !response.data) {
+        throw new Error(
+          response.message || "Unable to save primary information.",
+        );
       }
 
-      const saved: SaveApplicationApiResponse["data"] = result.data;
+      const saved = response.data;
 
-      // Store the database application identity.
       setApplication({
         id: saved.id,
         applicationNumber: saved.applicationNumber,
         applicationStatus: saved.applicationStatus,
       });
 
-      // Update the local form draft.
       updateStep("primary", data);
       completeStep(1);
 
-      // Proceed only after successful database save.
       router.push("/sp/application/new/details");
     } catch (error) {
       setApiError(

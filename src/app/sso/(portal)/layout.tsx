@@ -10,6 +10,7 @@ export default async function SSOLayout({
   children: ReactNode;
 }) {
   const session = await requireAuth("SSO");
+  console.log("session--------------->>>", session)
 
   const navigation =
     session.user.role === "SALES_OPERATIONS_EXECUTIVE"
