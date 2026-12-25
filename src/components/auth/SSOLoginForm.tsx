@@ -22,7 +22,7 @@ interface LoginData {
 export default function SSOLoginForm() {
   const router = useRouter();
 
-  const [email, setEmail] = useState("");
+  const [ssoEmpId, setSsoEmpId ] = useState<string>("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -31,8 +31,8 @@ export default function SSOLoginForm() {
   async function handleLogin() {
     setError("");
 
-    if (!email.trim() || !password) {
-      setError("Please enter your email address and password.");
+    if (!ssoEmpId || !password) {
+      setError("Please enter your SSO ID and Password.");
       return;
     }
 
@@ -41,11 +41,10 @@ export default function SSOLoginForm() {
       const response = await apiFetchClient<ApiResponse<LoginData>>(`/auth/login`, {
         method: "POST",
         body: {
-          email: email.trim(),
+          ssoEmpId,
           password,
         }
       })
-      console.log("response----------->>", response)
       if (!response.success) {
         throw new Error(response.message || "Invalid email or password.");
       }
@@ -83,7 +82,7 @@ export default function SSOLoginForm() {
         {/* Email */}
         <div>
           <label
-            htmlFor="email"
+            htmlFor="ssoEmpId"
             className="mb-2 block text-sm font-medium text-foreground"
           >
             Official Email Address
@@ -96,12 +95,12 @@ export default function SSOLoginForm() {
             />
 
             <input
-              id="email"
-              type="email"
+              id="ssoEmpId"
+              type="text"
               autoComplete="username"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="Enter your official email"
+              value={ssoEmpId}
+              onChange={(event) => setSsoEmpId(event.target.value)}
+              placeholder="Enter SSO Employee ID"
               required
               className="w-full rounded-lg border border-border bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
             />

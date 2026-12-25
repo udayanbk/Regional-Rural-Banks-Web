@@ -6,6 +6,10 @@ import { LogOut } from "lucide-react";
 import { apiFetchClient } from "@/lib/api-client";
 import type { ApiResponse } from "@/types/ApiResponse";
 
+type LogoutResponse = {
+  whoLoggedOut: string;
+};
+
 export default function LogoutButton() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -16,17 +20,23 @@ export default function LogoutButton() {
       setLoading(true);
       setError("");
 
-      const response = await apiFetchClient<ApiResponse<null>>("/auth/logout", {
-        method: "POST",
-      });
-
+      const response = await apiFetchClient<ApiResponse<LogoutResponse>>(
+        "/auth/logout",
+        {
+          method: "POST",
+        },
+      );
       if (!response.success) {
         throw new Error(
           response.message || "Unable to logout. Please try again.",
         );
       }
 
-      router.replace("/sp");
+      if (response?.data?.whoLoggedOut === "rrb") {
+        router.replace("/sp");
+      } else {
+        router.replace("/sso");
+      }
       router.refresh();
     } catch (error) {
       setError(error instanceof Error ? error.message : "Logout failed.");
